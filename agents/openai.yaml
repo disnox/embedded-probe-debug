@@ -1,4 +1,4 @@
 interface:
   display_name: "Embedded Probe Debug"
-  short_description: "Plan MCU probe sessions and capture evidence"
-  default_prompt: "用 $embedded-probe-debug 核对目标工程的探针配置、操作副作用与证据交接。"
+  short_description: "J-Link flash, debug, trace, and bench evidence"
+  default_prompt: "用 $embedded-probe-debug 为当前板卡选择 J-Link 调试或采集方式，核对操作副作用并记录可复查的证据。"

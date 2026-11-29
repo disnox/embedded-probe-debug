@@ -1,6 +1,6 @@
 ---
 name: embedded-probe-debug
-description: 使用 J-Link、MKLink 或项目已有的 CMSIS-DAP/IDE 后端，对嵌入式目标进行调试接入、固件烧录校验、ELF/AXF 符号定位、存储器快照和运行数据采集，给台架或故障分析交接原始证据。适用于需要选择探针、核对命令副作用或组织调试记录的任务。
+description: 使用 SEGGER J-Link 和项目现有探针后端进行嵌入式调试。适用于固件烧录与校验、GDB/Ozone 源码调试、ELF/AXF 与 HardFault 分析、RTT 日志、J-Scope 变量趋势、SystemView/SWO 跟踪及台架取证。
 ---
 
 # 嵌入式探针调试
@@ -9,11 +9,14 @@ description: 使用 J-Link、MKLink 或项目已有的 CMSIS-DAP/IDE 后端，�
 
 1. 区分离线分析、设备观察、烧录及运行控制。ELF/AXF 符号解析、旧日志检查和命令审阅可离线完成。设备范围以当前请求和项目规则为准。执行前说明目标、读写范围、连接和退出是否会暂停、复位或恢复运行。
 2. 从工程和台架配置确认目标板版本、完整 MCU 型号、探针身份、接口及速率。涉及地址时核对链接脚本、内存图和固件布局。烧录前确认镜像类型和摘要、覆盖范围、需保留的区域，以及结束后目标应保持的状态。使用运行固件对应的 ELF/AXF 解析符号，记录版本或摘要不匹配带来的限制。
-3. 选择用户指定且与目标匹配的后端。未指定时复用项目已有的可追溯路径。一个目标同一时刻由一个调试会话占用，开始前确认已有 IDE、GUI、后台服务或采集流的归属。失败后先核对设备身份和当前状态，再决定下一步。
+3. 选择用户指定且与目标匹配的后端。未指定时复用项目已有的可追溯路径。一个目标同一时刻由一个调试会话占用，开始前确认已有 IDE、GUI、后台服务或采集流的归属。失败后先核对设备身份和当前状态，再决定下一步。同一台主机装有多个 SEGGER 版本时，按项目已验证的安装选工具，记录实际版本。台架上先确认暂停、复位、硬件断点和采集对控制循环的影响。
 
-| 当前工具 | 入口 |
+| 当前任务或工具 | 只加载对应参考 |
 | --- | --- |
-| SEGGER J-Link | [J-Link Commander 与 RTT](references/jlink.md)。用项目已经核对过的设备定义和脚本。 |
+| J-Link 识别、连接排查、下载校验、内存快照 | [Commander 与连接诊断](references/jlink.md) |
+| 断点、单步、变量观察与修改、ELF/AXF 地址定位、HardFault | [GDB、Ozone 与故障现场](references/jlink-debug.md) |
+| 日志、变量趋势、ISR/RTOS 时序、SWO 或指令追踪 | [RTT、J-Scope、SystemView 与跟踪](references/jlink-capture.md) |
+| J-Flash 批量烧录、Flasher 脱机烧录、远程探针 | [量产烧录与远程调试](references/jlink-operations.md) |
 | MKLink、MicroLink、HPMLink | [MKLink 后端](references/mklink.md)。使用已安装工具和当前版本的操作文档。 |
 | 其他 CMSIS-DAP、OpenOCD、pyOCD 或 IDE | 复用项目现有配置和工具链。先核对探针支持、目标定义、Flash 算法和连接副作用。缺少可核验配置时先交付离线结果，列出待补项。 |
 

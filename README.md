@@ -1,6 +1,6 @@
 # 嵌入式探针调试 Skill
 
-`embedded-probe-debug` 用于嵌入式目标的调试接入、固件烧录校验、ELF/AXF 符号定位、存储器快照和运行数据采集。它把 MKLink 工作流中可复用的步骤整理成独立 Skill，按项目配置选择 J-Link、MKLink 或已有的 CMSIS-DAP/IDE 后端。
+`embedded-probe-debug` 用于嵌入式目标的调试接入、固件烧录校验、ELF/AXF 符号定位、存储器快照和运行数据采集。它借鉴 MKLink 的调试流程，以 SEGGER J-Link 生态为主要工具链，并支持按工程配置使用 MKLink 或已有的 CMSIS-DAP/IDE 后端。
 
 ## 使用
 
@@ -8,7 +8,14 @@
 
 > 用 `$embedded-probe-debug` 核对这个工程的探针、目标芯片和固件。先列出连接、读取与退出的副作用，再整理可交给工作台的证据。
 
-J-Link 路径使用 SEGGER Commander 和 RTT 工具。MKLink 路径使用现有 MKLink 工具及其专属采集能力。 [J-Link 参考](references/jlink.md) · [MKLink 参考](references/mklink.md)
+| 调试需求 | J-Link 工具和操作参考 |
+| --- | --- |
+| 查探针连接、批量执行下载校验、读内存快照 | Commander。 [连接与烧录](references/jlink.md) |
+| 源码断点、变量观察、保存和定位 HardFault 现场 | GDB Server、Ozone、ELF/AXF。 [源码调试与故障现场](references/jlink-debug.md) |
+| 抓运行日志、转速或电流趋势，定位中断耗时和任务抢占 | RTT、J-Scope、SystemView、SWO/Trace。 [运行数据采集](references/jlink-capture.md) |
+| 量产或脱机烧录、连接现场探针 | J-Flash、Flasher、J-Link Remote Server。 [量产与远程](references/jlink-operations.md) |
+
+使用 MKLink 时，按任务调用已安装的 MKLink 工具和专属功能。 [MKLink 参考](references/mklink.md)
 
 ## 工作台交接
 
