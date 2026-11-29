@@ -1,0 +1,10 @@
+# 工作台证据交接
+
+优先使用项目已指定的实验目录和文件名。工作台已有 `experiments/EXP-…/` 时，直接在该实验登记探针证据。若项目已有 `.mklink/` 历史目录，允许原位引用既有记录。历史记录须注明对应固件、配置与观测时间。
+
+- **版本与条件**。沿用现有 `experiment.yaml` 的 `experiment_id`、`board_id`、`hardware_revision`、`firmware_commit`、`verification_level` 和 `remaining_validation`。记录固件 SHA-256、匹配的 ELF/AXF、构建选项及影响结果的本地差异。实验负责人维护验证层次和整包状态。
+- **探针证据**。保存工具及后端版本、目标与接口、批准的操作、实际读写或校验范围、开始和结束时间及目标状态。目录有约定时沿用约定，否则可用 `probe/` 保存一次会话的命令副本、原始日志和简短说明。失败和中断保留到可复查的程度。
+- **原始数据**。保留项目已有的 `raw_capture.csv` 或原始二进制格式。记录运行状态来源、通道与单位、时间基准、采样周期和已知缺样。
+- **下游消费**。台架编排归档实验，分析及分诊维护 `metrics.json` 和 `triage.json`，文档 Skill 读取实验目录和 `waveforms/` 并运行 `--evidence-dir` 检查。探针会话只提供事实和引用，下载校验、实机行为及故障根因各由对应证据支持。
+
+契约见 [embedded-engineering-docs 实验证据包对接规范](https://github.com/disnox/embedded-engineering-docs/blob/f4fbb9dc982f54a7fd3687b30d2b4b8cea3c017f/references/core/evidence-bundle-contract.md)。
