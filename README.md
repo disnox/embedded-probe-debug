@@ -4,15 +4,16 @@
 
 ## 使用
 
-将本仓库放入 AI 客户端的个人 Skill 目录，文件夹名为 `embedded-probe-debug`。保留 `SKILL.md`、`references/` 和 `agents/` 的相对布局。按选用的探针准备厂商工具或项目工具链。 [Skill 入口](SKILL.md)
+将本仓库放入 AI 客户端的个人 Skill 目录，文件夹名为 `embedded-probe-debug`。保留 `SKILL.md`、`references/`、`scripts/` 和 `agents/` 的相对布局。按选用的探针准备厂商工具或项目工具链。 [Skill 入口](SKILL.md)
 
 > 用 `$embedded-probe-debug` 核对这个工程的探针、目标芯片和固件。先列出连接、读取与退出的副作用，再整理可交给工作台的证据。
 
-| 调试需求 | J-Link 工具和操作参考 |
+| 调试需求 | 工具和操作参考 |
 | --- | --- |
 | 查探针连接、批量执行下载校验、读内存快照 | Commander。 [连接与烧录](references/jlink.md) |
 | 源码断点、变量观察、保存和定位 HardFault 现场 | GDB Server、Ozone、ELF/AXF。 [源码调试与故障现场](references/jlink-debug.md) |
 | 抓运行日志、采集变量波形，定位中断耗时和任务抢占 | RTT、J-Scope、J-Link 后台读、SystemView、SWO/Trace。 [运行数据采集](references/jlink-capture.md) |
+| 规划全程采样、检查缺段、切换点图或线图 | Python 检查采集覆盖，Matplotlib 按项目配置输出 PNG 或 SVG。 [波形设计](references/waveform-visualization.md) |
 | 量产或脱机烧录、连接现场探针 | J-Flash、Flasher、J-Link Remote Server。 [量产与远程](references/jlink-operations.md) |
 
 使用 MKLink 时，按任务调用已安装的 MKLink 工具和专属功能。 [MKLink 参考](references/mklink.md)

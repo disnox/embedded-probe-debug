@@ -1,6 +1,6 @@
 ---
 name: embedded-probe-debug
-description: 使用 SEGGER J-Link 和项目现有探针后端进行嵌入式调试。适用于固件烧录与校验、GDB/Ozone 源码调试、ELF/AXF 与 HardFault 分析、RTT 日志、J-Scope 变量趋势、SystemView/SWO 跟踪及台架取证。
+description: 使用 SEGGER J-Link 和项目现有探针后端进行嵌入式调试。适用于固件烧录与校验、GDB/Ozone 源码调试、ELF/AXF 与 HardFault 分析、RTT 日志、J-Scope 变量趋势、SystemView/SWO 跟踪、离线波形绘制及台架取证。
 ---
 
 # 嵌入式探针调试
@@ -16,6 +16,7 @@ description: 使用 SEGGER J-Link 和项目现有探针后端进行嵌入式调�
 | J-Link 识别、连接排查、下载校验、内存快照 | [Commander 与连接诊断](references/jlink.md) |
 | 断点、单步、变量观察与修改、ELF/AXF 地址定位、HardFault | [GDB、Ozone 与故障现场](references/jlink-debug.md) |
 | 日志、运行中变量采样、ISR/RTOS 时序、SWO 或指令跟踪 | [J-Link 采集与跟踪](references/jlink-capture.md) |
+| 规划全程采集、核对覆盖、切换点图与线图 | [波形采集与出图设计](references/waveform-visualization.md) |
 | J-Flash 批量烧录、Flasher 脱机烧录、远程探针 | [量产烧录与远程调试](references/jlink-operations.md) |
 | MKLink、MicroLink、HPMLink | [MKLink 后端](references/mklink.md)。使用已安装工具和当前版本的操作文档。 |
 | 其他 CMSIS-DAP、OpenOCD、pyOCD 或 IDE | 复用项目现有配置和工具链。先核对探针支持、目标定义、Flash 算法和连接副作用。缺少可核验配置时先交付离线结果，列出待补项。 |
@@ -24,7 +25,9 @@ description: 使用 SEGGER J-Link 和项目现有探针后端进行嵌入式调�
 
 - **观察**。优先读取已经确认可观测的固件变量或安全寄存器。查清寄存器是否读清除、是否弹出 FIFO，以及连接、读操作和退出对目标的影响。只有后端和该板配置都能保证所需运行状态时才执行运行中读取。快照记录读宽、地址或符号、时刻和目标状态。
 - **烧录**。当前任务授权烧录且目标可安全操作时，审核整个脚本及后端隐含动作。按工程配置下载并校验指定区域，再确认退出后的目标状态。对 Bootloader、参数区、校准区和 NVS 按项目规则判断是否受影响。校验只能支持实际覆盖范围内的结论。
-- **采集**。连续曲线优先用项目已有的 RTT、变量流或外部协议采集。保存时间基准、通道与单位、采样窗口、缺样和采集开销。运行与故障状态优先通过项目指定的状态源确认，记录读数时效与事件时间。
+- **采集**。按[采集计划](references/waveform-visualization.md#采集计划与覆盖检查)确定基线、运行各阶段及停止后的目标窗口和时间分辨率。优先保存全程原始记录，登记时间基准、通道、缺样和采集开销。运行与故障状态由项目指定的状态源确认。
 - **台架操作**。影响目标运行的操作由项目授权的入口执行。动手前确认当前台架的运行范围和独立停机手段，分清脚本的采集阈值、台架的物理限制和固件保护。复位后重新确认状态。操作超时或断链时先保全日志并核对目标状态。
+
+**离线波形**。用[覆盖检查脚本](scripts/waveform_capture.py)核对目标窗口、必要通道和采样间隔。用[绘图脚本](scripts/plot_waveforms.py)按通道选择点图、线图或阶梯图，从同一份原始记录派生全览和放大图。
 
 有实验目录时按[工作台证据交接](references/workbench.md)记录。汇报时分别给出离线、连接、下载校验、观测和实机行为的实际证据。
