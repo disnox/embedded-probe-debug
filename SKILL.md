@@ -26,6 +26,6 @@ description: 使用 SEGGER J-Link 调试嵌入式目标。适用于探针连接�
 - **采集**。按[采集计划](references/waveform-visualization.md#采集计划与覆盖检查)确定基线、运行各阶段及停止后的目标窗口和时间分辨率。优先保存全程原始记录，登记时间基准、通道、缺样和采集开销。运行与故障状态由项目指定的状态源确认。
 - **台架操作**。影响目标运行的操作由项目授权的入口执行。动手前确认当前台架的运行范围和独立停机手段，分清脚本的采集阈值、台架的物理限制和固件保护。复位后重新确认状态。操作超时或断链时先保全日志并核对目标状态。
 
-**离线波形**。用[覆盖检查脚本](scripts/waveform_capture.py)核对目标窗口、必要通道和采样间隔。用[绘图脚本](scripts/plot_waveforms.py)按通道选择点图、线图或阶梯图，从同一份原始记录派生全览和放大图。
+**离线波形**。用[覆盖检查脚本](scripts/waveform_capture.py)核对目标窗口、必要通道和采样间隔。用[绘图脚本](scripts/plot_waveforms.py)按 [Style B](references/waveform-visualization.md#style-b-版式) 生成点图、线图或阶梯图，每张图一并交付同名 PNG、SVG 和 CSV。全览与放大图引用同一份原始记录，覆盖与结论写在正文。
 
 有实验目录时按[工作台证据交接](references/workbench.md)记录。汇报时分别给出离线、连接、下载校验、观测和实机行为的实际证据。

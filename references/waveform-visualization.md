@@ -30,7 +30,7 @@
 
 ## 绘图配置 `view.json`
 
-[绘图脚本](../scripts/plot_waveforms.py) 使用同一份 CSV 生成 PNG 或 SVG。`kind` 描述信号语义，`style` 选择呈现方式。同一物理量在不同视图保持颜色一致，配置优先级为命令行 `--style`、通道 `style`、子图 `style`、语义默认。命令行切换适用于非状态轨，状态轨默认保持阶梯线。
+[绘图脚本](../scripts/plot_waveforms.py) 从同一份 CSV 输出同名 PNG、SVG、CSV。`kind` 描述信号语义，`style` 选择呈现方式。绘制方式按命令行 `--style`、通道 `style`、子图 `style`、语义默认的顺序取值。状态轨忽略命令行样式覆盖，默认使用阶梯线。
 
 | `style` | 呈现方式 |
 | --- | --- |
@@ -39,24 +39,40 @@
 | `line_points` | 在线图上叠加原始样本点，便于核对峰值和边沿附近的采样密度 |
 | `step` | 保持上一个已观测状态到下一个样本，适合开关量和离散状态 |
 
-### 五种通道模板
+### 通道模板
 
-| `kind` | 适用信号 | 默认组织与配置 |
+| `kind` | 适用信号 | 配置 |
 | --- | --- | --- |
-| `continuous` | 位置、位移、温度、慢变电压 | 同一量纲用一轨，保留上下空间，关注通道用 `summary` 报告原始极值 |
-| `noise` | 原始 ADC、速度反馈、振动、纹波 | 原始曲线用细线，可叠加 `role: "trend"` 的已算趋势列，`baseline` 指定适用的物理或标定基线 |
-| `comparison` | 给定与反馈、输入与响应 | 同一对使用同色，`role: "reference"` 用虚线，残差按需作为派生列用独立轨 |
-| `wrapped` | 周期角、相位或环绕计数 | 指定 `period` 和可选的 `origin`。`wrap: "vertical"` 在回绕后首个样本的时刻用同色竖线连接相邻实测角度，`wrap: "break"` 在边界断开。两种线图均用空心点标出回绕后的首个样本 |
-| `state` | 开关、阶段、状态机、故障 | 独立的阶梯轨，`binary: true` 使用 0/1 刻度，`edge_labels` 可选关注的进入状态 |
+| `continuous` | 位置、温度、电压 | 同量纲同轨。旧配置的 `line` 为别名 |
+| `noise` | 原始 ADC、速度反馈、振动、纹波 | 原始列与已计算的趋势列分别绘制。`baseline` 指定物理或标定基线 |
+| `comparison` | 实测与预测、给定与反馈、不同工况 | 显式指定 `role`。残差作为派生列另开子图 |
+| `wrapped` | 周期角、相位或环绕计数 | 指定 `period` 和可选的 `origin`。`wrap: "vertical"` 在回绕后首个样本处连竖线，`wrap: "break"` 断开。线图用空心点标出该样本 |
+| `state` | 开关、阶段、状态机、故障 | 独立阶梯轨。`binary: true` 使用 0/1 刻度，`edge_labels` 选择需标记的进入状态 |
+| `residual` | 误差、残差 | 自动设置对称纵轴、整数刻度与灰色零线。也可指定 `ylim: [-2, 2]` 固定对称整数范围 |
+| `trajectory` | αβ 矢量、平面轨迹 | `x_axis` 填横轴量名与单位，每条 `series` 指定 `x_column`。两轴使用同一单位并强制等比例，仍按时间窗筛选采样 |
 
-周期折线假定相邻有效采样间的真实转角小于半个周期。超过半周期的相邻角差作为回绕边界。采样无法满足该假定时使用点图。回绕竖线定位在采样时刻，真实边沿须由相应采集证据确定。角度误差使用同一参考系、单位和时间基准，同时记录差值方向与折叠区间。
+周期折线假定相邻有效采样间的真实转角小于半个周期。超过半周期的相邻角差作为回绕边界。采样无法满足该假定时使用点图。回绕竖线定位在采样时刻，真实边沿须由相应采集证据确定。角度误差使用同一参考系、单位和时间基准，记录差值方向与折叠区间。
 
-### 四层版式
+### Style B 版式
 
-- **标题与摘要**使用实验元数据中的设备、固件、工况、采集时间和采样时钟。视图摘要随窗口显示时长、有效时间行数、所选列的空值数、超间隔次数、事件标记数和关注通道原始极值。稳态均值使用项目确定的窗口，异常计数使用可回查的判据。
-- **时间轴与事件**在同一视图共享时钟和显示单位，仅末行保留横轴文字。已核对的触发和异常窗口用跨轨虚线或区间底色。轮询到的状态边沿标记在首次观测到新状态的样本。
-- **子图与颜色**按照调试顺序布置同量纲的通道，给定和反馈用同色不同线型，图例放在绘图区外。不同采集重复使用同一颜色映射。
-- **全览与放大**从同一 CSV 生成。全览展示采集首尾和过程各段，放大图记录精确时间窗。滤波参考线记录滤波方法、参数和延迟，极值仍由原始样本计算。
+- 画布与坐标区为纯白，保留四边 `#1A1A1A` 细框（0.85 pt）。四边主刻度向内（0.8 pt，长 3.5 pt）。淡灰 `#CBD5E1` 点线网格为 0.65 pt、透明度 0.45，位于曲线下方。
+- 用 `(a)`、`(b)` 等标记子图，`title` 简写工况与对象，缺省使用子图量名。子图标题 10.2 pt 常规字重，距图框 5.5 pt。坐标标签 10.0 pt，使用“物理量 (单位)”，以正文、公式和采集通道定义为准。刻度数字 9.2 pt。无衬线字体按 Microsoft YaHei、SimHei、Arial、DejaVu Sans 回退，数学文字用 DejaVu Sans，负号使用 ASCII 连字符。
+- 图例 8.6 pt，采用白底、0.92 透明度与细灰框 `#CCCCCC`，`borderpad=0.35`，`handlelength=1.9`，自动寻找空旷角落。图例只写短通道名或已核实的简短指标。
+- 四个子图默认排成 `2×2`（11.4 × 6.6 in），其它数量纵排。四子图可设 `layout: "stack"` 继续纵排。默认 240 dpi，可设 `dpi: 300` 用于出版。时间子图共享横轴，按窗口自动选单位，或用 `time_unit` 固定为 `s`、`ms` 或 `µs`。对比图统一单位、工况和坐标范围，纵轴可用 `ylim` 固定显示范围。
+- 用普通时间子图放不同量纲时，可用 `right_axis` 指定右侧量名和单位，并给一条通道设置 `axis: "right"`。右轴刻度向内，刻度和轴标签随该曲线取色。双轴曲线使用同一个图例框。
+- 整图只放坐标、曲线、子图标题和短图例。已核对的事件用板岩灰细虚线标记时刻或区间起止，状态边沿标在首次观测时刻。事件释义、工况、覆盖、指标与结论放在正文。旧配置的顶层 `title`、`context` 和 `summary` 不再进入图面。全览与放大从同一份采集派生，分别保存窗口与文件名。
+
+| `role` | 颜色 | 线型与线宽 |
+| --- | --- | --- |
+| `primary`（实测、真值、A 相） | `#1B4F72` 深海蓝 | 实线 1.65 pt |
+| `secondary`（预测、估计、B 相） | `#B03A2E` 学术砖红 | 虚线 1.25 pt |
+| `comparison`（消融、C 相、对比工况） | `#1E8449` 深松绿 | 点划线 1.3 pt |
+| `auxiliary`（辅助通道） | `#B7950B` 赭黄 | 点线 1.3 pt |
+| `extended`（扩展通道） | `#5B2C6F` 深李紫 | 长划双点线 1.25 pt |
+| `reference`（给定、限幅边界） | `#374151` 深板岩灰 | 虚线 1.0 pt |
+| `zero`（零基线、弱化真值） | `#7F8C8D` 中性灰 | 点线 0.9 pt |
+
+未指定 `role` 时，按表中前六色顺序循环。独立指定的参考线和零基线不占数据色序。跨图固定同一物理量的 `role`，实测在前、预测在后，保持叠加顺序一致。旧 `trend` 使用 `secondary`，旧 `color` 改用 `role`。现场点图用不同标记区分线型。滤波趋势、残差或坐标变换由上游生成并归档处理方法，绘图仅使用已给出的数据列。
 
 ### 场景预设
 
@@ -73,16 +89,14 @@
 
 ```json
 {
-  "title": "Power enable and output response",
-  "context": ["Board A", "fw example", "12 V input"],
-  "summary": ["output_v"],
+  "time_unit": "ms",
   "events": [{"time_s": 0.025, "end_s": 0.030, "label": "Trigger window"}],
   "panels": [
-    {"kind": "comparison", "label": "Output", "unit": "V", "style": "line_points", "series": [
-      {"column": "target_v", "label": "Target", "role": "reference", "style": "line"},
-      {"column": "output_v", "label": "Measured"}
+    {"kind": "comparison", "title": "Output response", "label": "Voltage", "unit": "V", "series": [
+      {"column": "output_v", "label": "Measured", "role": "primary"},
+      {"column": "target_v", "label": "Target", "role": "reference"}
     ]},
-    {"kind": "state", "label": "EN", "binary": true, "series": [
+    {"kind": "state", "title": "Logic enable", "label": "EN", "binary": true, "series": [
       {"column": "enable", "edge_labels": {"1": "EN high"}}
     ]}
   ]
@@ -91,11 +105,22 @@
 
 ```text
 python <skill目录>/scripts/waveform_capture.py capture.csv capture.json --output waveforms/coverage.json
-python <skill目录>/scripts/plot_waveforms.py capture.csv view.json waveforms/overview.png --capture capture.json --style line
-python <skill目录>/scripts/plot_waveforms.py capture.csv view.json waveforms/zoom.svg --capture capture.json --style points --window 0.020 0.040
+python <skill目录>/scripts/plot_waveforms.py capture.csv view.json waveforms/overview --capture capture.json
+python <skill目录>/scripts/plot_waveforms.py capture.csv view.json waveforms/zoom --capture capture.json --style points --window 0.020 0.040
 ```
 
-`context`、`summary` 和 `events` 可省略。`summary` 引用图中的列。省略事件 `end_s` 时使用单时刻虚线。保留旧配置的内联 `time`、`kind: "line"` 及 `points: true` 用法。新配置从 `--capture` 读取时间设置。需要中文字体时可加 `--font <字体文件>`。
+最后一个位置参数使用输出基名，也接受以 `.png` 或 `.svg` 结尾的旧调用。三件套使用同一基名，输出应与输入分开。继续支持内联 `time` 和旧通道 `points: true`。`time.label` 可设为 `时间`。需要指定中文字体文件时使用 `--font <字体文件>`。
+
+### 三件套与正文
+
+- PNG 按配置使用 240 或 300 dpi。SVG 使用矢量路径并内嵌文字轮廓，便于跨机打开。
+- 三个文件先写入暂存目录，再逐个替换。同一基名只允许一个任务写入。如果中断留下 `.<基名>.plot-lock`，先确认没有绘图任务在运行并检查目录内的 `.bak` 旧文件备份。保留所需文件后，再移开暂存目录，用同一配置重生成整套。
+- CSV 使用 UTF-8-SIG。第一列沿用原时间列名和时间单位，再按配置顺序写所画的不同列，包括双轴通道和轨迹横坐标。时间单位在采集记录中定义。保留窗口内的原采样行与空值，数值最多 8 位有效数字。输出没有插值、补值或为渲染折线插入的点。参考水平线、事件时刻和视图范围从配置复算。绝对时钟的相邻时间戳若在 8 位有效数字下重复，先按同一锚点转换为相对时间，保留原始记录并注明锚点。
+- 图前用一两句说明待观察的关系或指标。图下列出同名 CSV、SVG 入口。图后引用关键时间或频段、坐标、实际数值和工程含义。记录滤波参数、时延、覆盖限制及阶段标记依据。
+
+### 非数据图
+
+技术框图优先用 Markdown 内嵌 Mermaid，精确几何使用配套 `.drawio.svg`。采用白底、黑框、黑字与黑色连线。先排节点再接线，减少交叉和绕行。算法结构图用 `LR` 对齐信号流，标清接入、求和和反馈。执行流程图用 `TD`，节点写动作，分支写条件，异常路径放侧边。
 
 ## 验收与交接
 
