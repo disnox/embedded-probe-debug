@@ -9,7 +9,10 @@ from bisect import bisect_left, bisect_right
 from pathlib import Path
 from shutil import copyfile, rmtree
 
-from waveform_capture import TIME_SCALES, capture_coverage, finite, gap_indices, gap_limit, read_capture, window_bounds
+if __package__:
+    from .waveform_capture import TIME_SCALES, capture_coverage, finite, gap_indices, gap_limit, read_capture, window_bounds
+else:
+    from waveform_capture import TIME_SCALES, capture_coverage, finite, gap_indices, gap_limit, read_capture, window_bounds
 
 
 KINDS = {"continuous", "line", "noise", "comparison", "wrapped", "state", "residual", "trajectory"}
@@ -306,7 +309,14 @@ def render(config, csv_path, output, window, font, capture=None, style_override=
     panels = config["panels"]
     if not panels or any(not panel["series"] or panel.get("kind", "continuous") not in KINDS for panel in panels):
         raise ValueError("each plot requires one or more panels with a supported kind and at least one series")
-    clock = capture["time"] if capture is not None else config["time"]
+    frequency=config.get('frequency')
+    if frequency is not None:
+        if (capture is not None or 'time' in config or window or 'events' in config or 'time_unit' in config
+                or frequency.get('scale','linear') not in ('linear','log')):
+            raise ValueError('frequency view needs an independent ascending Hz column')
+        clock=dict(column=frequency['column'],label=frequency.get('label','Frequency'))
+    else:
+        clock = capture["time"] if capture is not None else config["time"]
     if capture is not None and "time" in config and config["time"] != clock:
         raise ValueError("capture and view declare different time settings")
     columns = {}
@@ -334,6 +344,10 @@ def render(config, csv_path, output, window, font, capture=None, style_override=
     span = hi - lo
     unit = config.get("time_unit", "µs" if span < 0.001 else "ms" if span < 1 else "s")
     scale = TIME_SCALES[unit]
+    if frequency is not None:
+        if lo<0 or lo==hi or (frequency.get('scale')=='log' and lo==0):
+            raise ValueError('frequency span must be positive and log scale excludes DC')
+        unit,scale='Hz',1
     x = [time / scale for time in times]
 
     dpi = config.get("dpi", 240)
@@ -365,6 +379,8 @@ def render(config, csv_path, output, window, font, capture=None, style_override=
                 axis.set_title(f"({number}) {panel.get('title', panel['label'])}")
                 draw_panel(axis, panel, channels, x, gaps, boundaries, scale, style_override)
                 if panel.get("kind") != "trajectory":
+                    if frequency is not None and frequency.get('scale')=='log':
+                        axis.set_xscale('log')
                     if time_axis is None:
                         time_axis = axis
                     else:

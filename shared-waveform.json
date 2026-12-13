@@ -1,0 +1,11 @@
+{
+  "owner": "embedded-probe-debug",
+  "version": "2A.2",
+  "base_commit": "d00f38a29a348beb5f220b34493039f6e75f1d98",
+  "revision": "local uncommitted candidate",
+  "digest": "SHA-256 UTF-8 LF",
+  "files": {
+    "scripts/capture_csv.py": "0ce7805ccfdaa9a2a743562f7a6eb3d4b09e7635b3b79cff24ee26d1d9b71708",
+    "scripts/waveform_capture.py": "992747f826fed807404ad020827a6b642253feff0351e244a45ac87c0988c6e8"
+  }
+}

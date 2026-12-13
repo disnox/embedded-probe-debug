@@ -1,4 +1,4 @@
 interface:
   display_name: "Embedded Probe Debug"
-  short_description: "J-Link flash, debug, trace, and bench evidence"
-  default_prompt: "用 $embedded-probe-debug 为当前板卡选择 J-Link 调试或采集方式，核对操作副作用并记录可复查的证据。"
+  short_description: "从源码选变量，用探针调试、同步采集和补采定位故障，绘制实测波形"
+  default_prompt: "用 $embedded-probe-debug 结合工程和已有证据定位异常，说明还需核实什么，再按授权采集必要数据。"

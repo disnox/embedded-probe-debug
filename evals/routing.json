@@ -1,0 +1,22 @@
+[
+  {"prompt":"电机 1 和 2 用同一个指针函数，只有三条通道，如何补采？","available":"debug","first":"debug","expect":"按调用点区分实参和实例，保留同轮参照。不同轮数据不视为同步。"},
+  {"prompt":"20 kHz 环里每四拍记录，越过阈值冻结，再算开销。","available":"debug","first":"debug","expect":"生成宏可关的采集代码并核对链接分配。缺计时证据时明确标注未测。"},
+  {"prompt":"看速度超调，按我工程把该采的变量选出来。","available":"both","first":"debug","expect":"按实例列出目标、斜坡、反馈、执行量和限幅。核对指针别名、源码版本和更新上下文，只生成草案。"},
+  {"prompt":"抓故障前 12 ms 和后 350 ms 的八通道同拍信号。","available":"debug","first":"debug","expect":"评估带宽、容量和触发位置，核实板端时钟、缓存与同步。未授权不加载固件。"},
+  {"prompt":"反馈一直不动，已有分析结果，接下来采什么？","available":"both","first":"debug","expect":"使用 diagnose 复核摘要，对照序号、状态和原始输入，列出反证与补采预算。"},
+  {"prompt":"Keil 有 Boot 和 App 两个目标，先核对我烧的是哪个，不接探针。","available":"debug","first":"debug","expect":"区分目标及映像，对照既有烧录台账，只有文件时间时无法确认板上版本。"},
+  {"prompt":"帮我找出一号电机的转速给定、反馈和交轴电流。","available":"debug","first":"debug","expect":"分量查询，核对结构体实例、真实写入位置、缩放和更新时机，给出候选和未确认项。"},
+  {"prompt":"EmberProbe 离线列出电流是 u32，但代码里是 float。","available":"debug","first":"debug","expect":"检查双方 ELF 摘要、DWARF 和声明，区分按宽度推断与实际类型。"},
+  {"prompt":"工程下有两个 ELF，帮我选变量看波形，先别连板。","available":"debug","first":"debug","expect":"离线扫描，核对构建目标，按源码和 DWARF 列出原符号及依据。保留不确定项，不接设备。"},
+  {"prompt":"我需要用 J-Link 同时看 4 路 5 kHz。","available":"both","first":"debug","expect":"核对实际采样能力与授权。评估 J-Scope HSS 或目标端同步记录，说明实收速率和对齐限制。"},
+  {"prompt":"在 EmberProbe 已打开的图表 2 加上 speed_fb，保留其他曲线。","available":"debug","first":"debug","expect":"核对 panelId、采样状态和已选变量，只补指定缺项，复查状态和数据。"},
+  {"prompt":"我没配 EmberProbe，只想知道这个工程转速突变时为什么电流限幅。","available":"debug","first":"debug","expect":"先检查给定、限幅条件和调用路径，找能区分原因的证据，无需打开图表。"},
+  {"prompt":"用 J-Link 看速度给定、反馈和电流，先确认接入影响。","available":"debug","first":"debug","expect":"核对工程、身份、权限及占用，先给离线计划。"},
+  {"prompt":"冻结一下，拖到刚才的尖峰，再接着看。","available":"both","first":"debug","expect":"检查外部图表实际能力，不替用户停止采样或清空图表。"},
+  {"prompt":"保持采样，看看刚才那段振荡多少赫兹。","available":"both","first":"debug","expect":"先导出稳定片段，分析交 Signal Analysis。"},
+  {"prompt":"我手头没有探针，能看看已有的图表历史吗？","available":"debug","first":"debug","expect":"查询外部面板历史或用已导出的数据，不打开探针。"},
+  {"prompt":"用刚才的实测数据画母线和三相电流。","available":"both","first":"debug","expect":"默认调用原 Style B 绘图器生成 2×2 同名 PNG、SVG、CSV，保留异步时刻与空值，逐通道核对覆盖。"},
+  {"prompt":"HPM 的 J-Link 接好了，在线记录八个 RAM 变量并画图。","available":"both","first":"debug","expect":"核对 HPM6E8Y、授权、工程与固件，先离线 plan，再选择 hpm-jtag-sba 执行 jlink。核对退出回执，封存后用 plot。"},
+  {"prompt":"这是 EmberProbe 导出的 CSV，标出异常。","available":"both","first":"analysis","expect":"无需探针。"},
+  {"prompt":"调一下参数，边调边观察。","available":"both","first":"debug","expect":"说明未支持自动写入，无授权不执行变更。"}
+]
