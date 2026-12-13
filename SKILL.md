@@ -13,6 +13,8 @@ description: 使用 SEGGER J-Link 调试嵌入式目标。适用于探针连接�
 
 | 当前任务或工具 | 只加载对应参考 |
 | --- | --- |
+| 新数据源、分析方法、长期记录、观测与变更边界 | [调试扩展指南](references/extensions.md) |
+| 向其他 Skill 交付本轮观测 | [公共交接约定](references/interop.md) |
 | J-Link 识别、连接排查、下载校验、内存快照 | [Commander 与连接诊断](references/jlink.md) |
 | 断点、单步、变量观察与修改、ELF/AXF 地址定位、HardFault | [GDB、Ozone 与故障现场](references/jlink-debug.md) |
 | 日志、运行中变量采样、ISR/RTOS 时序、SWO 或指令跟踪 | [J-Link 采集与跟踪](references/jlink-capture.md) |

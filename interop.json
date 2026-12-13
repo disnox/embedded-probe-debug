@@ -1,0 +1,7 @@
+{
+  "spec": "embedded-skill-specs",
+  "version": "1.0.0",
+  "role": "debug",
+  "reads": ["plan", "experiment"],
+  "writes": ["coverage"]
+}

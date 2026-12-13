@@ -2,7 +2,7 @@
 """Read timestamped capture data and check the coverage of a declared window."""
 
 import argparse
-import csv
+import hashlib
 import json
 import math
 from bisect import bisect_left, bisect_right
@@ -10,39 +10,18 @@ from pathlib import Path
 from statistics import median
 
 
-TIME_SCALES = {"s": 1, "ms": 1e-3, "µs": 1e-6, "us": 1e-6}
+if __package__:
+    from .capture_csv import TIME_SCALES, finite, read_capture
+else:
+    from capture_csv import TIME_SCALES, finite, read_capture
 
 
-def finite(value):
-    number = float(value)
-    if not math.isfinite(number):
-        raise ValueError(f"expected finite number, got {value!r}")
-    return number
-
-
-def read_capture(path, clock, columns):
-    times, channels = [], {column: [] for column in columns}
-    scale = TIME_SCALES[clock.get("unit", "s")]
-    with path.open(newline="", encoding="utf-8-sig") as stream:
-        reader = csv.DictReader(stream)
-        headers = reader.fieldnames or []
-        missing = {clock["column"], *columns} - set(headers)
-        if missing or len(set(headers)) != len(headers):
-            raise ValueError(f"missing CSV columns: {sorted(missing)} or duplicate headers")
-        for row in reader:
-            try:
-                timestamp = finite(row[clock["column"]]) * scale
-                if times and timestamp <= times[-1]:
-                    raise ValueError("timestamps must be strictly increasing")
-                times.append(timestamp)
-                for column in columns:
-                    raw = row[column].strip()
-                    channels[column].append(finite(raw) if raw else math.nan)
-            except (AttributeError, ValueError) as error:
-                raise ValueError(f"CSV line {reader.line_num}: {error}") from error
-    if len(times) < 2:
-        raise ValueError("the capture must contain at least two timestamped rows")
-    return times, channels
+def raw_digest(path):
+    sha = hashlib.sha256()
+    with path.open('rb') as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b''):
+            sha.update(chunk)
+    return sha.hexdigest()
 
 
 def gap_indices(times, limit):
@@ -137,12 +116,23 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("capture_csv", type=Path)
     parser.add_argument("capture_json", type=Path)
+    parser.add_argument("--interop", action="store_true", help="bind this report to the raw CSV and declared clock")
     parser.add_argument("--output", type=Path, help="write coverage JSON to this file")
     args = parser.parse_args()
     try:
         capture = json.loads(args.capture_json.read_text(encoding="utf-8-sig"))
+        if args.interop:
+            clock = capture['time'].get('source')
+            if not isinstance(clock, str) or not clock.strip():
+                raise ValueError('declare time.source for --interop')
+            before = raw_digest(args.capture_csv)
         times, channels = read_capture(args.capture_csv, capture["time"], capture.get("required_columns", []))
-        report = json.dumps(capture_coverage(capture, times, channels), ensure_ascii=False, indent=2) + "\n"
+        data = capture_coverage(capture, times, channels)
+        if args.interop:
+            if before != raw_digest(args.capture_csv):
+                raise ValueError('capture changed during analysis; use a stable snapshot')
+            data.update(clock=clock, raw_sha256=before)
+        report = json.dumps(data, ensure_ascii=False, indent=2) + "\n"
         if args.output:
             if args.output.resolve() in {args.capture_csv.resolve(), args.capture_json.resolve()}:
                 raise ValueError("coverage output must be separate from capture inputs")
