@@ -36,35 +36,35 @@ STYLE_B = {
     "figure.facecolor": "white",
     "axes.facecolor": "white",
     "axes.edgecolor": "#1A1A1A",
-    "axes.linewidth": 0.95,
+    "axes.linewidth": 0.9,
     "axes.labelcolor": "#1A1A1A",
     "axes.grid": True,
     "axes.axisbelow": True,
     "grid.color": "#CBD5E1",
     "grid.linestyle": ":",
     "grid.linewidth": 0.65,
-    "grid.alpha": 0.62,
+    "grid.alpha": 0.5,
     "xtick.direction": "in",
     "ytick.direction": "in",
-    "xtick.top": False,
-    "ytick.right": False,
-    "xtick.color": "#374151",
-    "ytick.color": "#374151",
+    "xtick.top": True,
+    "ytick.right": True,
+    "xtick.color": "#1A1A1A",
+    "ytick.color": "#1A1A1A",
     "xtick.major.width": 0.8,
     "ytick.major.width": 0.8,
-    "xtick.major.size": 3.2,
-    "ytick.major.size": 3.2,
-    "xtick.labelsize": 9.0,
-    "ytick.labelsize": 9.0,
-    "axes.labelsize": 9.8,
+    "xtick.major.size": 3.5,
+    "ytick.major.size": 3.5,
+    "xtick.labelsize": 9.2,
+    "ytick.labelsize": 9.2,
+    "axes.labelsize": 10.0,
     "axes.titlesize": 10.2,
-    "axes.titleweight": "bold",
-    "axes.titlepad": 7.0,
-    "legend.fontsize": 8.4,
+    "axes.titleweight": "normal",
+    "axes.titlepad": 6.5,
+    "legend.fontsize": 8.6,
     "legend.frameon": False,
-    "legend.handlelength": 1.8,
+    "legend.handlelength": 1.9,
     "legend.handletextpad": 0.45,
-    "legend.columnspacing": 1.2,
+    "legend.columnspacing": 1.3,
     "lines.solid_capstyle": "round",
     "lines.solid_joinstyle": "round",
     "path.simplify": False,
@@ -158,14 +158,7 @@ def draw_panel(axis, panel, channels, x, gaps, boundaries, scale, style_override
     kind = panel.get("kind", "continuous")
     label = panel["label"]
     axis.set_ylabel(quantity_label(panel))
-    axis.margins(y=0.11)
-    # Pure W2 Blueprint frame: dark left/bottom axes + subtle #CBD5E1 top/right helper frame
-    axis.spines["top"].set_color("#CBD5E1")
-    axis.spines["right"].set_color("#CBD5E1")
-    axis.spines["top"].set_linewidth(0.75)
-    axis.spines["right"].set_linewidth(0.75)
-    axis.spines["left"].set_color("#1A1A1A")
-    axis.spines["bottom"].set_color("#1A1A1A")
+    axis.margins(y=0.10)
 
     if "baseline" in panel or kind == "residual":
         color, linestyle, width = ROLE_STYLES["zero"]
@@ -187,10 +180,6 @@ def draw_panel(axis, panel, channels, x, gaps, boundaries, scale, style_override
         color, linestyle, width = ROLE_STYLES["reference"]
         for boundary in boundaries:
             axis.axvline(boundary / scale, color=color, linestyle=linestyle, linewidth=width, zorder=2)
-        # Subtle frameless gap tint when real capture gaps exist (honest, zero clutter)
-        for gap_idx in gaps:
-            if 0 < gap_idx < len(x):
-                axis.axvspan(x[gap_idx - 1], x[gap_idx], facecolor="#FBF2F1", edgecolor="none", alpha=0.85, zorder=1)
 
     series_list = panel["series"]
     right_series = [series for series in series_list if series.get("axis") == "right"]
@@ -442,12 +431,12 @@ def render(config, csv_path, output, window, font, capture=None, style_override=
                 title_str = f"({number}) {panel.get('title', panel['label'])}"
                 if has_leg:
                     axis.text(0.0, 1.135, title_str, transform=axis.transAxes, ha="left", va="bottom",
-                              fontsize=10.2, fontweight="bold", color="#1A1A1A")
+                              fontsize=10.2, fontweight="normal", color="#1A1A1A")
                     if stat_text:
                         axis.text(1.0, 1.138, stat_text, transform=axis.transAxes, ha="right", va="bottom",
                                   fontsize=8.0, family="DejaVu Sans Mono", color="#64748B")
                 else:
-                    axis.set_title(title_str, loc="left", fontsize=10.2, fontweight="bold", color="#1A1A1A", pad=7)
+                    axis.set_title(title_str, loc="left" if stat_text else "center", fontsize=10.2, fontweight="normal", color="#1A1A1A", pad=6.5)
                     if stat_text:
                         axis.text(1.0, 1.032, stat_text, transform=axis.transAxes, ha="right", va="bottom",
                                   fontsize=8.0, family="DejaVu Sans Mono", color="#64748B")
