@@ -1,20 +1,30 @@
-# embedded-skill-specs 1.0.0 交接摘要
+# 五个嵌入式 Skill 的统一交接约定（v2.0.0）
 
-单项任务直接使用本地入口。跨工具传递实验时先确认工程根、实验 ID、输入版本、验收条件和本次允许范围。实验目录可以是项目自定位置。在本地传递绝对目录，文件内部引用相对路径和原始字节的 SHA-256。
+五个 Skill 均可独立安装与使用。跨 Skill 协作时，统一通过 `embedded-exp-v2` 实验目录和 `v2.0.0` JSON 文件契约交接，禁止跨仓库直接导入内部 Python 模块。
 
-| 交付者 | 输出 | 接收者核对 |
-| --- | --- | --- |
-| Development | 目标、输入基线、接口、风险、验收意图 | Testing 核对可观察行为、可执行环境和缺口 |
-| Testing 与项目运行器 | `experiment.yaml`、`plan.json`、`results.json` | 逐项对应计划和结果，保留首轮失败。复测分配新实验 ID |
-| Debug | 原始记录、时基、覆盖报告，按需提供图表 | 检查采集范围与丢失情况。内部量与外部测量分别标识 |
-| Docs | 报告及可选 `claims.json` | 声明与本轮用例、层次、判定和已有观测一致。保留未验证项 |
+## 角色与产物归属
 
-## 组合时才使用的约定
+| Skill | 角色 (`role`) | 写入产物 (`writes`) | 主要读取 (`reads`) |
+| --- | --- | --- | --- |
+| `embedded-development` | `development` | `task` | `experiment`, `plan`, `results`, `findings`, `matrix`, `report` |
+| `embedded-vibe-testing` | `testing` | `experiment`, `plan`, `checkpoint`, `results`, `matrix` | `coverage`, `analysis`, `findings` |
+| `embedded-probe-debug` | `debug` | `coverage`, `findings` | `experiment`, `plan`, `analysis` |
+| `embedded-signal-analysis` | `analysis` | `analysis` | `experiment`, `plan`, `coverage` |
+| `embedded-engineering-docs` | `docs` | `claims`, `report` | `experiment`, `plan`, `coverage`, `analysis`, `findings`, `results`, `matrix` |
 
-- 新结果顶层 `version` 为整数 1。每轮一个环境 `host`、`simulation` 或 `board`。报告不得扩大验证层次或观测范围。计划可执行 `eligible`、时间窗完整 `covered`、用例通过 `pass` 分别核对。
-- 计划中的 `definition.observations` 描述所需观测。结果引用 `evidence[]`，每项包含 `path`、`sha256`、`observations`。业务判据由项目提供。缺少条件用 `blocked`，未执行用 `not_run`。`fail` 保留实际现象。任何非通过项写明原因。
-- 对需要连续时间证据的判据，给出 `window_s` 和时基 `clock`。记录时间单位、采样间隔、缺样及覆盖状态。多时钟先核实对齐依据。判定与采集质量分别归档。
-- 原有用例、历史 CSV 和旧报告继续使用各自入口。迁移到 v1 时在副本上显式补充真实字段，不从文件名猜测目标、时间或观测事实。未知主版本停止自动解读并保留原件。
-- 长任务恢复时比较输入基线、负责人和修订。已派发但没有确定回执的操作先核查，历史记录不授予设备操作权限。
+## 统一实验目录与验证层次
 
-本摘要随 Skill 分发，原文位于独立规范库 `embedded-skill-specs` 的 `contracts/interop.md`。规范版本与方向登记在本地 `interop.json`。仅在维护时同步，不要求联网或安装其他 Skill。
+- 元数据文件统一为严格 JSON：`experiment.json`（`format = "embedded-exp-v2"`, `version = 2`），支持 `kind = "verification"`（用例验证）与 `kind = "regression"`（多轮对比回归）。
+- 验证层次（`level`）严格限定为 `host`、`simulation`、`board` 三档。`board` 必须提供经核实的 `board_id`、`firmware_commit` 以及 `firmware_sha256` 或 `elf_sha256`；如需限制板内观测范围，在 `allowed_observations` 中显式声明。离线层次不得在结果或报告中宣称实板通过。
+- 统一判定枚举（`verdict`）为五态：`pass`、`fail`、`inconclusive`、`blocked`、`not_run`，聚合优先级为 `fail > inconclusive > blocked > not_run > pass`。
+  - `fail`：观测有效且判据未通过（真实缺陷或性能退化）。
+  - `inconclusive`：证据不足、覆盖缺口、采集断流、工况不一致或单位不符，可按预算触发复测。
+  - `blocked`：执行前前置条件或环境能力不满足。
+  - `not_run`：未执行或已暂停。
+
+## 证据链、复测与断点续跑
+
+- 每个阶段文件须在 `evidence` 中绑定上游关键文件的 SHA-256，防止篡改或跨实验混用；本地路径禁止越出实验目录。
+- 复测必须新建实验目录，在 `experiment.json` 中以 `retest_of` 指向原实验 ID，永久保留首轮失败或证据不足记录。
+- 断点续跑（`checkpoint.json` / `task.json`）须核对 `baseline`、`owner`、`revision` 且所有前置 `operations` 均为 `state = "confirmed"` 并附非空 `receipt`；终态未知的硬件操作必须挂起等待人工核实，禁止自动重发。
+- 五个 Skill 内各保留一份与 `embedded-skill-specs/scripts/contract_v2.py` 逐字节一致的 `scripts/contract_v2.py` 副本，由规范仓 `scripts/verify.py peers` 守护零漂移。
