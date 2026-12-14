@@ -143,6 +143,14 @@ class PlotWaveformsW2Tests(unittest.TestCase):
             3,
         )
 
+    def test_panel_legend_ncol_wraps_cleanly_within_subplot(self):
+        self.assertEqual(plot_waveforms._panel_legend_ncol(["MOS 0", "MOS 1"], 2), 2)
+        self.assertEqual(plot_waveforms._panel_legend_ncol(["仅基础 PI", "基础 PI+DOB", "完整补偿方案"], 2), 3)
+        self.assertEqual(
+            plot_waveforms._panel_legend_ncol(["速度给定", "基准 LESO", "仅基础 PI", "基础 PI+DOB", "完整补偿方案"], 2),
+            3,
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

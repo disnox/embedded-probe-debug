@@ -152,7 +152,38 @@ def quantity_label(config):
     return f"{label} ({unit})" if unit else label
 
 
-def draw_panel(axis, panel, channels, x, gaps, boundaries, scale, style_override, *, shared_legend=False, auto_stats=False):
+def _estimate_label_pt(label, fontsize=8.5):
+    """Estimate rendered legend item width in points (handle + text)."""
+    text_pt = sum(fontsize if ord(ch) > 0x2E80 else fontsize * 0.56 for ch in str(label))
+    return text_pt + fontsize * 2.25
+
+
+def _panel_legend_ncol(labels, cols):
+    """Fit per-panel frameless legend cleanly within its subplot width."""
+    if not labels:
+        return 1
+    budget_pt = 335.0 if cols >= 2 else 700.0
+    col_gap_pt = 10.0
+    widths = [_estimate_label_pt(lab, 8.5) for lab in labels]
+    total = sum(widths) + col_gap_pt * max(0, len(widths) - 1)
+    if total <= budget_pt and len(labels) <= (4 if cols >= 2 else 6):
+        return len(labels)
+    rows = max(2, math.ceil(total / budget_pt))
+    while rows < len(labels):
+        ncol = math.ceil(len(labels) / rows)
+        # Verify the widest row fits inside the subplot width budget
+        max_row_w = 0.0
+        for start in range(0, len(widths), ncol):
+            chunk = widths[start:start + ncol]
+            row_w = sum(chunk) + col_gap_pt * max(0, len(chunk) - 1)
+            max_row_w = max(max_row_w, row_w)
+        if max_row_w <= budget_pt or ncol <= 1:
+            return ncol
+        rows += 1
+    return 1
+
+
+def draw_panel(axis, panel, channels, x, gaps, boundaries, scale, style_override, *, shared_legend=False, auto_stats=False, layout_cols=1):
     from matplotlib.ticker import MaxNLocator, MultipleLocator
 
     kind = panel.get("kind", "continuous")
@@ -246,16 +277,20 @@ def draw_panel(axis, panel, channels, x, gaps, boundaries, scale, style_override
         has_panel_legend = (not shared_legend) and bool(handles) and len(series_list) > 1
     else:
         has_panel_legend = (not shared_legend) and bool(handles) and bool(explicit_legend)
+    legend_rows = 0
     if has_panel_legend:
+        panel_ncol = _panel_legend_ncol(labels, layout_cols)
+        legend_rows = math.ceil(len(handles) / max(1, panel_ncol))
         axis.legend(
             handles,
             labels,
             loc="lower center",
             bbox_to_anchor=(0.5, 1.008),
-            ncol=min(4, len(handles)),
+            ncol=panel_ncol,
             frameon=False,
             borderaxespad=0.0,
             borderpad=0.1,
+            columnspacing=1.1,
         )
 
     stat_text = panel.get("stats")
@@ -268,7 +303,7 @@ def draw_panel(axis, panel, channels, x, gaps, boundaries, scale, style_override
             u_str = f" {unit}" if unit else ""
             stat_text = f"mean {mean_v:.4g}{u_str} · pp {pp_v:.3g}"
 
-    return handles, labels, has_panel_legend, stat_text
+    return handles, labels, legend_rows, stat_text
 
 
 def _shared_legend_ncol(labels):
@@ -412,22 +447,30 @@ def render(config, csv_path, output, window, font, capture=None, style_override=
     fig_meta = config.get("meta")
     has_header = bool(fig_title or fig_meta)
 
-    has_any_panel_legend = (not shared_legend) and any(
-        bool(p["series"]) and (bool(p["show_legend"]) if p.get("show_legend") is not None else len(p["series"]) > 1)
-        for p in panels
-    )
-
     if layout == "2x2" and len(panels) == 4:
         rows, cols = 2, 2
-        extra_h = (0.42 if has_header else 0.0) + (0.36 if shared_legend else (0.28 if has_any_panel_legend else 0.0))
-        sizes = {"figsize": (11.6, 6.5 + extra_h)}
     elif layout == "stack":
         rows, cols = len(panels), 1
-        heights = [0.75 if panel.get("kind") == "state" else 1.4 for panel in panels]
-        extra_h = (0.42 if has_header else 0.0) + (0.34 if shared_legend else (0.22 * len(panels) if has_any_panel_legend else 0.0))
-        sizes = {"figsize": (11.6, max(3.3, 2 * sum(heights) + 0.65 + extra_h)), "height_ratios": heights}
     else:
         raise ValueError("layout must be stack or 2x2 with exactly four panels")
+
+    est_row_leg_rows = [0] * rows
+    if not shared_legend:
+        for idx, p in enumerate(panels):
+            show = bool(p["show_legend"]) if p.get("show_legend") is not None else len(p["series"]) > 1
+            if show and p["series"]:
+                p_labs = [s.get("label", s["column"]) for s in p["series"]]
+                p_ncol = _panel_legend_ncol(p_labs, cols)
+                est_row_leg_rows[idx // cols] = max(est_row_leg_rows[idx // cols], math.ceil(len(p_labs) / max(1, p_ncol)))
+    total_leg_rows = sum(est_row_leg_rows)
+
+    if layout == "2x2":
+        extra_h = (0.42 if has_header else 0.0) + (0.36 if shared_legend else 0.24 * total_leg_rows)
+        sizes = {"figsize": (11.6, 6.5 + extra_h)}
+    else:
+        heights = [0.75 if panel.get("kind") == "state" else 1.4 for panel in panels]
+        extra_h = (0.42 if has_header else 0.0) + (0.34 if shared_legend else 0.22 * total_leg_rows)
+        sizes = {"figsize": (11.6, max(3.3, 2 * sum(heights) + 0.65 + extra_h)), "height_ratios": heights}
 
     style = dict(STYLE_B)
     if font:
@@ -446,15 +489,15 @@ def render(config, csv_path, output, window, font, capture=None, style_override=
             panel_meta = []
             for index, (axis, panel) in enumerate(zip(axes.flat, panels)):
                 number = chr(ord("a") + index) if index < 26 else str(index + 1)
-                handles, labels, has_leg, stat_text = draw_panel(
+                handles, labels, leg_rows, stat_text = draw_panel(
                     axis, panel, channels, x, gaps, boundaries, scale, style_override,
-                    shared_legend=shared_legend, auto_stats=auto_stats,
+                    shared_legend=shared_legend, auto_stats=auto_stats, layout_cols=cols,
                 )
                 for h, lab in zip(handles, labels):
                     if lab and lab not in shared_map:
                         shared_map[lab] = h
                 title_str = f"({number}) {panel.get('title', panel['label'])}"
-                panel_meta.append((index, axis, panel, title_str, has_leg, stat_text))
+                panel_meta.append((index, axis, panel, title_str, leg_rows, stat_text))
                 if panel.get("kind") != "trajectory":
                     if frequency is not None and frequency.get('scale') == 'log':
                         axis.set_xscale('log')
@@ -465,15 +508,15 @@ def render(config, csv_path, output, window, font, capture=None, style_override=
                     axis.set_xlim(lo / scale, hi / scale)
                     axis.set_xlabel(f"{clock.get('label', 'Time')} ({unit})")
 
-            # Align subplot title baseline per row so mixed single-series & multi-series rows look crisp and level
-            row_legend = [False] * rows
-            for index, _, _, _, has_leg, _ in panel_meta:
-                if has_leg:
-                    row_legend[index // cols] = True
-            any_panel_legend = any(row_legend)
+            # Align subplot title baseline per row so single-series, 1-row, and 2-row legend panels stay level
+            row_leg_rows = [0] * rows
+            for index, _, _, _, leg_rows, _ in panel_meta:
+                row_leg_rows[index // cols] = max(row_leg_rows[index // cols], leg_rows)
+            any_panel_legend = any(r > 0 for r in row_leg_rows)
 
             for index, axis, _, title_str, _, stat_text in panel_meta:
-                title_pad = 22.5 if row_legend[index // cols] else 6.5
+                r_rows = row_leg_rows[index // cols]
+                title_pad = 6.5 if r_rows == 0 else (8.0 + 14.5 * r_rows)
                 axis.set_title(
                     title_str,
                     loc="left" if stat_text else "center",
