@@ -111,6 +111,28 @@ class PlotWaveformsW2Tests(unittest.TestCase):
             for ext in (".png", ".svg", ".csv"):
                 self.assertTrue((root / f"fused_mixed{ext}").exists())
 
+            # Mode 4: Wrapped angle defaults to vertical 0-2pi connection line
+            ang_csv = root / "ang.csv"
+            with ang_csv.open("w", encoding="utf-8", newline="") as f:
+                w = csv.writer(f)
+                w.writerow(["time_s", "ang"])
+                for i in range(12):
+                    w.writerow([f"{i * 0.01:.3f}", f"{(0.5 + i * 1.1) % 6.283185307179586:.6f}"])
+            cfg4 = {
+                "time": {"column": "time_s", "unit": "s", "label": "时间", "max_gap_s": 0.025},
+                "panels": [
+                    {
+                        "title": "电角度回绕", "label": "电角度", "unit": "rad",
+                        "kind": "wrapped", "period": 6.283185307179586,
+                        "series": [{"column": "ang"}],
+                    },
+                ],
+            }
+            out4 = root / "wrapped_vertical"
+            plot_waveforms.render(cfg4, ang_csv, out4, None, None)
+            for ext in (".png", ".svg", ".csv"):
+                self.assertTrue((root / f"wrapped_vertical{ext}").exists())
+
     def test_shared_legend_ncol_balances_single_and_multi_row(self):
         self.assertEqual(
             plot_waveforms._shared_legend_ncol(["速度给定", "基准 LESO", "仅基础 PI", "基础 PI+DOB", "完整补偿方案"]),
