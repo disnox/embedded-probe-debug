@@ -73,13 +73,80 @@ def blocks(plan):
     return spans
 
 
+def read_spans(plan):
+    """Coalesce 32-bit aligned bus words covering 1/2/4-byte naturally aligned fields without unaligned reads."""
+    lo, hi = watch.sram_window(plan["sram"]) if "sram" in plan else (0x10000000, 0x40000000)
+    by_word = {}
+    used_bytes = set()
+    for index, name in enumerate(watch.field_order(plan)):
+        field = plan["fields"][name]
+        require(isinstance(field, dict), f"{name}: invalid field")
+        kind, address = field.get("kind"), field.get("address")
+        require(isinstance(kind, str) and kind in watch.TYPES, f"{name}: invalid type")
+        require(isinstance(address, str), f"{name}: invalid address")
+        addr = int(address, 16)
+        width = field.get("width_bytes", watch.WIDTHS[kind])
+        require(
+            type(width) is int and width == watch.WIDTHS[kind] and addr % width == 0 and lo <= addr and addr + width <= hi,
+            f"{name}: expected naturally aligned field in approved SRAM",
+        )
+        for b in range(addr, addr + width):
+            require(b not in used_bytes, "overlapping J-Link read addresses")
+            used_bytes.add(b)
+        word_addr = addr & ~3
+        require(lo <= word_addr and word_addr + 4 <= hi, f"{name}: enclosing 32-bit word outside approved SRAM")
+        by_word.setdefault(word_addr, []).append((index, watch.TYPES[kind], addr & 3, width))
+
+    spans = []
+    end = None
+    for word_addr in sorted(by_word):
+        if word_addr != end:
+            spans.append((word_addr, []))
+        spans[-1][1].append(by_word[word_addr])
+        end = word_addr + 4
+    return spans
+
+
+def flash_fingerprint(elf, max_words=16):
+    """Extract read-only Flash anchor words (.vectors or first executable PROGBITS) from an ELF."""
+    from elftools.elf.elffile import ELFFile
+
+    with elf.open("rb") as stream:
+        image = ELFFile(stream)
+        target_sec = image.get_section_by_name(".vectors")
+        if target_sec is None:
+            for sec in image.iter_sections():
+                if sec["sh_type"] == "SHT_PROGBITS" and (sec["sh_flags"] & 0x6) == 0x6 and sec["sh_size"] >= 16:
+                    target_sec = sec
+                    break
+        require(target_sec is not None and target_sec["sh_size"] >= 16, "ELF missing Flash anchor section")
+        addr = target_sec["sh_addr"]
+        require(addr % 4 == 0, "Flash anchor section not 4-byte aligned")
+        n_words = min(max_words, target_sec["sh_size"] // 4)
+        raw = target_sec.data()[: n_words * 4]
+        words = list(struct.unpack(f"<{n_words}I", raw))
+        return addr, words
+
+
+def verify_flash_match(link, elf):
+    """Read-only check comparing live target Flash anchor words against the reviewed ELF before touching RAM."""
+    addr, expected = flash_fingerprint(elf)
+    actual = list(link.memory_read32(addr, len(expected)))
+    check_running(link)
+    require(
+        actual == expected,
+        f"target Flash at 0x{addr:08x} differs from ELF ({[hex(x) for x in actual[:4]]} != {[hex(x) for x in expected[:4]]})",
+    )
+    return {"flash_anchor_addr": hex(addr), "words_checked": len(expected), "matched": True}
+
+
 def check_running(link):
     require(link.target_connected() is True and link.halted() is False,
             "target unavailable or halted; check board state")
 
 
 @contextmanager
-def reader(plan, backend=None, *, dll=None, receipt=None):
+def reader(plan, backend=None, *, dll=None, receipt=None, verify_elf=None):
     check_connection_settings(plan)
     if plan.get('driver') == hpm_sba.DRIVER:
         with hpm_sba.session(plan, watch.field_order(plan), backend, dll, receipt) as read:
@@ -87,7 +154,7 @@ def reader(plan, backend=None, *, dll=None, receipt=None):
         return
     require('driver' not in plan and plan.get('transport', 'J-Link SWD') == 'J-Link SWD',
             'invalid SWD transport or options')
-    spans = blocks(plan)
+    spans = read_spans(plan)
     count = len(plan["fields"])
     if backend is None:
         require("sram" in plan, "missing approved SRAM window")
@@ -96,15 +163,17 @@ def reader(plan, backend=None, *, dll=None, receipt=None):
     def read(_elapsed):
         check_running(link)
         values = [None] * count
-        for address, fields in spans:
-            words = link.memory_read32(address, len(fields))
-            require(isinstance(words, (list, tuple)) and len(words) == len(fields), "incomplete J-Link read")
+        for address, word_groups in spans:
+            words = link.memory_read32(address, len(word_groups))
+            require(isinstance(words, (list, tuple)) and len(words) == len(word_groups), "incomplete J-Link read")
             check_running(link)  # Stop before touching another span if the target was lost.
-            for word, (index, fmt) in zip(words, fields, strict=True):
+            for word, items in zip(words, word_groups, strict=True):
                 require(type(word) is int and 0 <= word < 2**32, "invalid J-Link 32-bit word")
-                (value,) = struct.unpack("<" + fmt, word.to_bytes(4, "little"))
-                require(math.isfinite(value), "non-finite sample")
-                values[index] = value
+                raw4 = word.to_bytes(4, "little")
+                for index, fmt, byte_off, width in items:
+                    (value,) = struct.unpack("<" + fmt, raw4[byte_off : byte_off + width])
+                    require(math.isfinite(value), "non-finite sample")
+                    values[index] = value
         return values
 
     if dll is not None:
@@ -118,6 +187,10 @@ def reader(plan, backend=None, *, dll=None, receipt=None):
         require(link.set_tif(backend.enums.JLinkInterfaces.SWD) is not False, "SWD selection failed")
         link.connect(plan["target"], speed=plan["speed_khz"])
         check_running(link)
+        if verify_elf is not None:
+            info = verify_flash_match(link, verify_elf)
+            if isinstance(receipt, dict):
+                receipt["flash_verify"] = info
         if 'snapshot' in plan:
             start, size = spans[0][0], plan['snapshot']['bytes']
             lo, hi = watch.sram_window(plan['sram'])

@@ -18,7 +18,8 @@ else:
     from waveform_capture import raw_digest
 
 
-TYPES = {"u32": "I", "i32": "i", "f32": "f"}
+TYPES = {"u8": "B", "i8": "b", "u16": "H", "i16": "h", "u32": "I", "i32": "i", "f32": "f"}
+WIDTHS = {"u8": 1, "i8": 1, "u16": 2, "i16": 2, "u32": 4, "i32": 4, "f32": 4}
 
 
 def sram_window(bounds):
@@ -59,7 +60,7 @@ def resolve_elf(elf, profile, *, hpm=False):
     io.names_ok(list(fields))
     for name, kind in fields.items():
         io.require(name not in ("time_ms", "time_us"), f"reserved time column: {name}")
-        io.require(isinstance(kind, str) and kind in TYPES, f"{name}: use u32, i32 or f32")
+        io.require(isinstance(kind, str) and kind in TYPES, f"{name}: use u8, i8, u16, i16, u32, i32 or f32")
     if hpm:
         if __package__:
             from . import hpm_sba
@@ -92,7 +93,7 @@ def resolve_elf(elf, profile, *, hpm=False):
             "invalid ELF32 symbol table",
         )
         # A unique name can still refer to bytes owned by another ELF object.
-        roots = {name.partition('.')[0] for name in fields}
+        roots = {re.split(r"[.\[]", name, maxsplit=1)[0] for name in fields}
         matches = {name: [] for name in roots | set(fields)}
         objects = []
         for symbol in table.iter_symbols():
@@ -110,16 +111,17 @@ def resolve_elf(elf, profile, *, hpm=False):
         known = hints(image, roots)
         extras = {"identity": hpm_sba.fingerprint(image)} if hpm else {}
         for name, kind in fields.items():
-            root = name.partition('.')[0]
+            root = re.split(r"[.\[]", name, maxsplit=1)[0]
             suffix = name[len(root):]
+            width = WIDTHS[kind]
             io.require(len(matches[root]) == 1 and (not suffix or not matches[name]),
                        f"{name}: missing or ambiguous symbol")
             symbol = matches[root][0]
             base = symbol["st_value"]
             if hpm:
-                io.require((base, root) in known, f"{name}: HPM requires a DWARF typed word")
+                io.require((base, root) in known and width == 4, f"{name}: HPM requires a DWARF 32-bit word")
             # Plain four-byte globals remain usable with an explicit type when no DWARF is present.
-            size, _, words = known.get((base,root), (4, '', {'': (0, kind)}))
+            size, _, words = known.get((base, root), (width, "", {"": (0, kind)}) if not suffix and width == 4 else (None, "", {}))
             io.require(suffix in words and words[suffix][1] == kind,
                        f"{name}: missing DWARF member or incompatible type")
             address = base + words[suffix][0]
@@ -128,15 +130,20 @@ def resolve_elf(elf, profile, *, hpm=False):
                 symbol["st_info"]["type"] == "STT_OBJECT"
                 and symbol["st_size"] == size
                 and isinstance(section_index, int) and 0 < section_index < count
-                and base % 4 == address % 4 == 0
-                and lo <= base <= address < address + 4 <= base + size <= hi,
-                f"{name}: expected aligned four-byte data object in approved SRAM",
+                and address % width == 0
+                and lo <= base <= address < address + width <= base + size <= hi,
+                f"{name}: expected naturally aligned data object in approved SRAM",
             )
             section = image.get_section(section_index)
             section_end = section["sh_addr"] + section["sh_size"]
+            in_ram = lo <= section["sh_addr"] and section_end <= hi
+            writable_sec = (section["sh_flags"] & 0x403 == 3) or (
+                not hpm and in_ram and bool(section["sh_flags"] & 0x2) and not (section["sh_flags"] & 0x400)
+                and section.name in (".data", ".ramb_data")
+            )
             io.require(
                 section["sh_type"] in ("SHT_PROGBITS", "SHT_NOBITS")
-                and section["sh_flags"] & 0x407 == 3  # Allocated, writable, non-executable, non-TLS.
+                and writable_sec
                 and section["sh_addr"] <= base and base + size <= section_end <= 2**32
                 and (section["sh_type"] == "SHT_NOBITS" or section["sh_offset"] + section["sh_size"] <= length),
                 f"{name}: not in allocated writable data section",
@@ -144,7 +151,7 @@ def resolve_elf(elf, profile, *, hpm=False):
             for start, end, other in objects:
                 if other != root and start < base + size and end > base:
                     raise ValueError(f"{name}: address alias or overlap with {other!r}")
-            found[name] = {"address": hex(address), "kind": kind, "width_bytes": 4}
+            found[name] = {"address": hex(address), "kind": kind, "width_bytes": width}
     io.require(raw_digest(elf) == digest, "ELF changed during resolution")
     for key in ("board", "session", "target"):
         io.require(isinstance(profile[key], str) and profile[key].strip(), f"missing {key}")
@@ -183,10 +190,15 @@ def read_once(sock, plan):
     for name in names:
         field = plan["fields"][name]
         # Only internal numeric addresses from the re-resolved ELF reach Tcl.
-        reply = exchange(sock, f"read_memory {int(field['address'], 16):#x} 32 1")
+        addr = int(field["address"], 16)
+        width = field.get("width_bytes", watch.WIDTHS[field["kind"]] if "watch" in globals() else WIDTHS[field["kind"]])
+        word_addr = addr & ~3
+        byte_off = addr & 3
+        reply = exchange(sock, f"read_memory {word_addr:#x} 32 1")
         io.require(re.fullmatch(r"0x[0-9a-fA-F]{1,8}|[0-9]{1,10}", reply), "expected one 32-bit word")
         word = int(reply, 16 if reply.startswith("0x") else 10)
-        (value,) = struct.unpack("<" + TYPES[field["kind"]], word.to_bytes(4, "little"))
+        raw_bytes = word.to_bytes(4, "little")[byte_off : byte_off + width]
+        (value,) = struct.unpack("<" + TYPES[field["kind"]], raw_bytes)
         io.require(math.isfinite(value), "non-finite target value")
         row.append(value)
     io.require(exchange(sock, "target current") == plan["target"], "OpenOCD target changed")

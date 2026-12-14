@@ -38,7 +38,8 @@ class ProjectTests(unittest.TestCase):
     def test_types(self):
         self.assertEqual({v['path'] for v in project.scan(self.root)},{'loop.elf','stripped.axf'})
         entries = project.catalog(self.elf)['vars']
-        self.assertEqual({v['name']:v['type'] for v in entries},{'current':'f32','delta':'i32','ticks':'u32'})
+        self.assertEqual({v['name']:v['type'] for v in entries},
+                         {'current':'f32','delta':'i32','ticks':'u32','array[0]':'u32','small':'u16'})
         self.assertTrue(all(v['origin']=='main.c' for v in entries))
         self.assertTrue(all(not v['type'] for v in project.catalog(self.plain)['vars']))
 

@@ -126,3 +126,19 @@ class JLinkTests(unittest.TestCase):
             self.assertEqual(read(0),[1.0])
         self.assertEqual(loaded_dlls,[str(Path(r'C:\SEGGER\JLink_x64.dll'))])
         self.assertEqual(link.reads,[(0x1fff8000,1)])
+
+    def test_subword_u8_i16_u16_coalesced_reads(self):
+        # Word at 0x1fff8000 = bytes [0x05 (u8 @ +0), 0xfe (i8 @ +1 = -2), 0x34, 0x12 (u16 @ +2 = 0x1234)]
+        link=Fake()
+        link.contents={0x1fff8000:[0x1234fe05]}
+        backend=SimpleNamespace(JLink=lambda:link,enums=SimpleNamespace(JLinkInterfaces=SimpleNamespace(SWD=1)))
+        plan={'target':'DM_HC32F448xC_256K','probe_sn':98765,'speed_khz':4000,'sram':['0x1FFF8000','0x20008000'],
+              'units':{},'fields':{
+                  'state':{'address':'0x1fff8000','kind':'u8','width_bytes':1},
+                  'temp_off':{'address':'0x1fff8001','kind':'i8','width_bytes':1},
+                  'adc':{'address':'0x1fff8002','kind':'u16','width_bytes':2},
+              }}
+        with driver.reader(plan,backend) as read:
+            self.assertEqual(read(0),[5,-2,0x1234])
+        # All three fields share one 32-bit aligned bus read!
+        self.assertEqual(link.reads,[(0x1fff8000,1)])

@@ -168,6 +168,7 @@ def build_parser():
             p.add_argument('profile',type=Path)
         if cmd=='jlink':
             p.add_argument('--dll',type=Path,help='absolute path to a trusted SEGGER JLink_x64.dll (SWD or HPM JTAG)')
+            p.add_argument('--verify-flash',action='store_true',help='verify live Flash anchor bytes match ELF before reading RAM')
             p.add_argument('--plan',type=Path,required=True,help='reviewed plan from the same firmware')
             p.add_argument('--attach',action='store_true',required=True,help='connect the specified physical probe')
         if cmd in ('simulate','jlink'):
@@ -204,8 +205,9 @@ def main():
             if args.dll:
                 io.require(args.dll.is_absolute() and args.dll.is_file(), 'use an absolute SEGGER DLL path')
         args.out.mkdir(parents=True,exist_ok=False)
-        receipt={} if plan and plan.get('driver')==probe.hpm_sba.DRIVER else None
-        source=probe.reader(plan,dll=args.dll,receipt=receipt) if plan else nullcontext(simulate)
+        receipt={} if plan and (plan.get('driver')==probe.hpm_sba.DRIVER or getattr(args,'verify_flash',False)) else None
+        verify_elf=args.elf if getattr(args,'verify_flash',False) else None
+        source=probe.reader(plan,dll=args.dll,receipt=receipt,verify_elf=verify_elf) if plan else nullcontext(simulate)
         status=acquire(args.out,config(plan,args.hz),source,args.seconds,getattr(args,'elf',None),plan,receipt=receipt)
         print(io.encode(status))
         return 0
