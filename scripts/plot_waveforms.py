@@ -132,7 +132,7 @@ def draw_series(axis, panel, series, x, values, gaps, appearance, period, style_
     marker_indices = [index for index, present in enumerate(valid) if present
                       and (index == 0 or not valid[index - 1])
                       and (index == len(valid) - 1 or not valid[index + 1])]
-    line_w = min(linewidth, 1.1) if style == "line_points" else linewidth
+    line_w = min(linewidth, 1.05) if style == "line_points" else linewidth
     plot_kwargs = dict(
         color=color, label=label, linewidth=line_w, linestyle=linestyle,
         drawstyle="steps-post" if style == "step" else "default", zorder=3,
@@ -141,7 +141,7 @@ def draw_series(axis, panel, series, x, values, gaps, appearance, period, style_
         plot_kwargs.update(marker=".", markersize=3.5, markevery=marker_indices)
     axis.plot(x_line, y_line, **plot_kwargs)
     if style == "line_points":
-        axis.scatter(x, values, s=4.0, color=color, linewidths=0, alpha=0.9, zorder=4)
+        axis.scatter(x, values, s=3.2, color=color, linewidths=0, alpha=0.9, zorder=4)
     if wraps:
         axis.scatter([x[index] for index in wraps], [values[index] for index in wraps],
                      s=15, facecolors="white", edgecolors=color, linewidths=0.9, zorder=4)
@@ -241,13 +241,17 @@ def draw_panel(axis, panel, channels, x, gaps, boundaries, scale, style_override
         right_handles, right_labels = right_axis.get_legend_handles_labels()
         handles, labels = handles + right_handles, labels + right_labels
 
-    has_panel_legend = (not shared_legend) and bool(handles) and (len(series_list) > 1 or bool(series_list[0].get("label")))
+    explicit_legend = panel.get("show_legend")
+    if explicit_legend is None:
+        has_panel_legend = (not shared_legend) and bool(handles) and len(series_list) > 1
+    else:
+        has_panel_legend = (not shared_legend) and bool(handles) and bool(explicit_legend)
     if has_panel_legend:
         axis.legend(
             handles,
             labels,
-            loc="lower left",
-            bbox_to_anchor=(-0.01, 1.005),
+            loc="lower center",
+            bbox_to_anchor=(0.5, 1.008),
             ncol=min(4, len(handles)),
             frameon=False,
             borderaxespad=0.0,
@@ -265,6 +269,22 @@ def draw_panel(axis, panel, channels, x, gaps, boundaries, scale, style_override
             stat_text = f"mean {mean_v:.4g}{u_str} · pp {pp_v:.3g}"
 
     return handles, labels, has_panel_legend, stat_text
+
+
+def _shared_legend_ncol(labels):
+    """Choose a balanced column count so compact labels stay on one clean IEEE row."""
+    if not labels:
+        return 1
+    widths = [
+        sum(1.85 if ord(ch) > 0x2E80 else 1.0 for ch in str(lab)) + 7.5
+        for lab in labels
+    ]
+    budget = 92.0
+    total = sum(widths)
+    if total <= budget and len(labels) <= 6:
+        return len(labels)
+    rows = max(2, math.ceil(total / budget))
+    return max(1, min(len(labels), math.ceil(len(labels) / rows)))
 
 
 def save_bundle(figure, output, clock, times, channels, dpi, inputs):
@@ -392,14 +412,19 @@ def render(config, csv_path, output, window, font, capture=None, style_override=
     fig_meta = config.get("meta")
     has_header = bool(fig_title or fig_meta)
 
+    has_any_panel_legend = (not shared_legend) and any(
+        bool(p["series"]) and (bool(p["show_legend"]) if p.get("show_legend") is not None else len(p["series"]) > 1)
+        for p in panels
+    )
+
     if layout == "2x2" and len(panels) == 4:
         rows, cols = 2, 2
-        extra_h = (0.45 if has_header else 0.0) + (0.42 if shared_legend else 0.35)
-        sizes = {"figsize": (11.6, 6.6 + extra_h)}
+        extra_h = (0.42 if has_header else 0.0) + (0.36 if shared_legend else (0.28 if has_any_panel_legend else 0.0))
+        sizes = {"figsize": (11.6, 6.5 + extra_h)}
     elif layout == "stack":
         rows, cols = len(panels), 1
         heights = [0.75 if panel.get("kind") == "state" else 1.4 for panel in panels]
-        extra_h = (0.45 if has_header else 0.0) + (0.35 if shared_legend else 0.25 * len(panels))
+        extra_h = (0.42 if has_header else 0.0) + (0.34 if shared_legend else (0.22 * len(panels) if has_any_panel_legend else 0.0))
         sizes = {"figsize": (11.6, max(3.3, 2 * sum(heights) + 0.65 + extra_h)), "height_ratios": heights}
     else:
         raise ValueError("layout must be stack or 2x2 with exactly four panels")
@@ -414,32 +439,22 @@ def render(config, csv_path, output, window, font, capture=None, style_override=
         figure, axes = plt.subplots(rows, cols, dpi=dpi, squeeze=False, **sizes)
         try:
             from matplotlib.lines import Line2D
+            from matplotlib.transforms import ScaledTranslation
 
             time_axis = None
             shared_map = {}
-            any_panel_legend = False
+            panel_meta = []
             for index, (axis, panel) in enumerate(zip(axes.flat, panels)):
                 number = chr(ord("a") + index) if index < 26 else str(index + 1)
                 handles, labels, has_leg, stat_text = draw_panel(
                     axis, panel, channels, x, gaps, boundaries, scale, style_override,
                     shared_legend=shared_legend, auto_stats=auto_stats,
                 )
-                any_panel_legend = any_panel_legend or has_leg
                 for h, lab in zip(handles, labels):
                     if lab and lab not in shared_map:
                         shared_map[lab] = h
                 title_str = f"({number}) {panel.get('title', panel['label'])}"
-                if has_leg:
-                    axis.text(0.0, 1.135, title_str, transform=axis.transAxes, ha="left", va="bottom",
-                              fontsize=10.2, fontweight="normal", color="#1A1A1A")
-                    if stat_text:
-                        axis.text(1.0, 1.138, stat_text, transform=axis.transAxes, ha="right", va="bottom",
-                                  fontsize=8.0, family="DejaVu Sans Mono", color="#64748B")
-                else:
-                    axis.set_title(title_str, loc="left" if stat_text else "center", fontsize=10.2, fontweight="normal", color="#1A1A1A", pad=6.5)
-                    if stat_text:
-                        axis.text(1.0, 1.032, stat_text, transform=axis.transAxes, ha="right", va="bottom",
-                                  fontsize=8.0, family="DejaVu Sans Mono", color="#64748B")
+                panel_meta.append((index, axis, panel, title_str, has_leg, stat_text))
                 if panel.get("kind") != "trajectory":
                     if frequency is not None and frequency.get('scale') == 'log':
                         axis.set_xscale('log')
@@ -450,27 +465,59 @@ def render(config, csv_path, output, window, font, capture=None, style_override=
                     axis.set_xlim(lo / scale, hi / scale)
                     axis.set_xlabel(f"{clock.get('label', 'Time')} ({unit})")
 
-            top_margin = 0.96
+            # Align subplot title baseline per row so mixed single-series & multi-series rows look crisp and level
+            row_legend = [False] * rows
+            for index, _, _, _, has_leg, _ in panel_meta:
+                if has_leg:
+                    row_legend[index // cols] = True
+            any_panel_legend = any(row_legend)
+
+            for index, axis, _, title_str, _, stat_text in panel_meta:
+                title_pad = 22.5 if row_legend[index // cols] else 6.5
+                axis.set_title(
+                    title_str,
+                    loc="left" if stat_text else "center",
+                    fontsize=10.2,
+                    fontweight="normal",
+                    color="#1A1A1A",
+                    pad=title_pad,
+                )
+                if stat_text:
+                    offset = ScaledTranslation(0.0, title_pad / 72.0, figure.dpi_scale_trans)
+                    axis.text(
+                        1.0, 1.0, stat_text,
+                        transform=axis.transAxes + offset,
+                        ha="right", va="bottom",
+                        fontsize=8.0, family="DejaVu Sans Mono", color="#64748B",
+                    )
+
+            top_margin = 0.985
             if has_header:
                 if fig_title:
-                    figure.text(0.045, 0.965, str(fig_title), ha="left", va="center", fontsize=12.0, fontweight="bold", color="#1A1A1A")
+                    figure.text(0.045, 0.968, str(fig_title), ha="left", va="center", fontsize=12.0, fontweight="bold", color="#1A1A1A")
                 if fig_meta:
-                    figure.text(0.965, 0.965, str(fig_meta), ha="right", va="center", fontsize=8.3, family="DejaVu Sans Mono", color="#64748B")
-                figure.add_artist(Line2D([0.045, 0.965], [0.940, 0.940], transform=figure.transFigure, color="#1A1A1A", linewidth=1.0))
-                top_margin = 0.915
+                    figure.text(0.965, 0.968, str(fig_meta), ha="right", va="center", fontsize=8.3, family="DejaVu Sans Mono", color="#64748B")
+                figure.add_artist(Line2D([0.045, 0.965], [0.944, 0.944], transform=figure.transFigure, color="#1A1A1A", linewidth=1.0))
+                top_margin = 0.928
 
             if shared_legend and shared_map:
                 sh_labels = list(shared_map.keys())
                 sh_handles = [shared_map[k] for k in sh_labels]
-                ncol = min(3 if len(sh_labels) > 4 else len(sh_labels), 4)
-                leg_y = 0.925 if has_header else 0.985
-                figure.legend(sh_handles, sh_labels, loc="upper center", bbox_to_anchor=(0.5, leg_y),
-                              ncol=ncol, frameon=False, fontsize=9.0, handlelength=2.1, columnspacing=1.8)
+                ncol = _shared_legend_ncol(sh_labels)
+                leg_y = 0.928 if has_header else 0.988
+                figure.legend(
+                    sh_handles, sh_labels,
+                    loc="upper center", bbox_to_anchor=(0.5, leg_y),
+                    ncol=ncol, frameon=False, fontsize=9.0, handlelength=2.1, columnspacing=1.6,
+                )
                 legend_rows = math.ceil(len(sh_labels) / max(1, ncol))
-                top_margin -= 0.045 * legend_rows + 0.02
+                top_margin = (0.912 if has_header else 0.976) - 0.045 * legend_rows
 
-            rect_top = top_margin - (0.03 if any_panel_legend and not has_header else 0.0)
-            figure.tight_layout(rect=[0.01, 0.01, 0.99, max(0.70, rect_top)], h_pad=2.1 if any_panel_legend else 1.4, w_pad=1.6)
+            figure.tight_layout(
+                rect=[0.01, 0.01, 0.99, max(0.72, top_margin)],
+                h_pad=1.45 if any_panel_legend else 1.25,
+                w_pad=1.55,
+            )
             save_bundle(figure, output, clock, times, channels, dpi, (csv_path, *inputs))
         finally:
             plt.close(figure)

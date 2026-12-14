@@ -86,6 +86,41 @@ class PlotWaveformsW2Tests(unittest.TestCase):
             for ext in (".png", ".svg", ".csv"):
                 self.assertTrue((root / f"shared_2x2{ext}").exists())
 
+            # Mode 3: Fused mixed 2x2 (multi-series row + single-series row + explicit show_legend)
+            cfg3 = {
+                "time": {"column": "time_s", "unit": "s", "label": "时间", "max_gap_s": 0.025},
+                "panels": [
+                    {
+                        "title": "跟踪对比", "label": "角速度", "unit": "rad/s",
+                        "series": [
+                            {"column": "ref", "label": "给定", "role": "reference"},
+                            {"column": "pi", "label": "实测", "role": "primary"},
+                        ],
+                    },
+                    {"title": "单通道同行", "label": "角速度", "unit": "rad/s", "series": [{"column": "dob", "label": "dob"}]},
+                    {"title": "单通道去冗余", "label": "角速度", "unit": "rad/s", "series": [{"column": "leso", "label": "leso"}]},
+                    {
+                        "title": "显式图例", "label": "角速度", "unit": "rad/s",
+                        "show_legend": True,
+                        "series": [{"column": "pi", "label": "PI"}],
+                    },
+                ],
+            }
+            out3 = root / "fused_mixed"
+            plot_waveforms.render(cfg3, csv_path, out3, None, None)
+            for ext in (".png", ".svg", ".csv"):
+                self.assertTrue((root / f"fused_mixed{ext}").exists())
+
+    def test_shared_legend_ncol_balances_single_and_multi_row(self):
+        self.assertEqual(
+            plot_waveforms._shared_legend_ncol(["速度给定", "基准 LESO", "仅基础 PI", "基础 PI+DOB", "完整补偿方案"]),
+            5,
+        )
+        self.assertEqual(
+            plot_waveforms._shared_legend_ncol([f"Controller Scheme {i}" for i in range(6)]),
+            3,
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
