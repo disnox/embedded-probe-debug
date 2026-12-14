@@ -20,51 +20,53 @@ TRACE_STYLES = ("line", "points", "line_points")
 FONTS = ["Microsoft YaHei", "SimHei", "Arial", "DejaVu Sans"]
 DATA_ROLES = ("primary", "secondary", "comparison", "auxiliary", "extended", "reference")
 ROLE_STYLES = {
-    "primary":    ("#1B4F72", "-", 1.65),
+    "primary":    ("#1B4F72", "-", 1.45),
     "secondary":  ("#B03A2E", "--", 1.25),
-    "comparison": ("#1E8449", "-.", 1.3),
-    "auxiliary":  ("#B7950B", ":", 1.3),
-    "extended":   ("#5B2C6F", (0, (5, 2, 1, 2, 1, 2)), 1.25),
+    "comparison": ("#1E8449", "-.", 1.25),
+    "auxiliary":  ("#B7950B", ":", 1.25),
+    "extended":   ("#5B2C6F", (0, (5, 2, 1, 2, 1, 2)), 1.2),
     "reference":  ("#374151", "--", 1.0),
     "zero":       ("#7F8C8D", ":", 0.9),
 }
 STYLE_B = {
     "font.family": "sans-serif",
     "font.sans-serif": FONTS,
-    "mathtext.fontset": "dejavusans",
+    "mathtext.fontset": "stix",
     "axes.unicode_minus": False,
     "figure.facecolor": "white",
     "axes.facecolor": "white",
     "axes.edgecolor": "#1A1A1A",
-    "axes.linewidth": 0.85,
+    "axes.linewidth": 0.95,
+    "axes.labelcolor": "#1A1A1A",
     "axes.grid": True,
     "axes.axisbelow": True,
     "grid.color": "#CBD5E1",
     "grid.linestyle": ":",
     "grid.linewidth": 0.65,
-    "grid.alpha": 0.45,
+    "grid.alpha": 0.62,
     "xtick.direction": "in",
     "ytick.direction": "in",
-    "xtick.top": True,
-    "ytick.right": True,
+    "xtick.top": False,
+    "ytick.right": False,
+    "xtick.color": "#374151",
+    "ytick.color": "#374151",
     "xtick.major.width": 0.8,
     "ytick.major.width": 0.8,
-    "xtick.major.size": 3.5,
-    "ytick.major.size": 3.5,
-    "xtick.labelsize": 9.2,
-    "ytick.labelsize": 9.2,
-    "axes.labelsize": 10.0,
+    "xtick.major.size": 3.2,
+    "ytick.major.size": 3.2,
+    "xtick.labelsize": 9.0,
+    "ytick.labelsize": 9.0,
+    "axes.labelsize": 9.8,
     "axes.titlesize": 10.2,
-    "axes.titleweight": "normal",
-    "axes.titlepad": 5.5,
-    "legend.fontsize": 8.6,
-    "legend.frameon": True,
-    "legend.facecolor": "white",
-    "legend.edgecolor": "#CCCCCC",
-    "legend.framealpha": 0.92,
-    "legend.borderpad": 0.35,
-    "legend.handlelength": 1.9,
-    "legend.loc": "best",
+    "axes.titleweight": "bold",
+    "axes.titlepad": 7.0,
+    "legend.fontsize": 8.4,
+    "legend.frameon": False,
+    "legend.handlelength": 1.8,
+    "legend.handletextpad": 0.45,
+    "legend.columnspacing": 1.2,
+    "lines.solid_capstyle": "round",
+    "lines.solid_joinstyle": "round",
     "path.simplify": False,
     "svg.fonttype": "path",
 }
@@ -130,11 +132,12 @@ def draw_series(axis, panel, series, x, values, gaps, appearance, period, style_
     marker_indices = [index for index, present in enumerate(valid) if present
                       and (index == 0 or not valid[index - 1])
                       and (index == len(valid) - 1 or not valid[index + 1])]
-    axis.plot(x_line, y_line, color=color, label=label, linewidth=linewidth, linestyle=linestyle,
+    line_w = min(linewidth, 1.1) if style == "line_points" else linewidth
+    axis.plot(x_line, y_line, color=color, label=label, linewidth=line_w, linestyle=linestyle,
               drawstyle="steps-post" if style == "step" else "default",
-              marker=".", markersize=4, markevery=marker_indices, zorder=3)
+              marker=".", markersize=3.5, markevery=marker_indices, zorder=3)
     if style == "line_points":
-        axis.scatter(x, values, s=7, color=color, zorder=4)
+        axis.scatter(x, values, s=4.0, color=color, linewidths=0, alpha=0.9, zorder=4)
     if wraps:
         axis.scatter([x[index] for index in wraps], [values[index] for index in wraps],
                      s=15, facecolors="white", edgecolors=color, linewidths=0.9, zorder=4)
@@ -145,13 +148,21 @@ def quantity_label(config):
     return f"{label} ({unit})" if unit else label
 
 
-def draw_panel(axis, panel, channels, x, gaps, boundaries, scale, style_override):
+def draw_panel(axis, panel, channels, x, gaps, boundaries, scale, style_override, *, shared_legend=False, auto_stats=False):
     from matplotlib.ticker import MaxNLocator, MultipleLocator
 
     kind = panel.get("kind", "continuous")
     label = panel["label"]
     axis.set_ylabel(quantity_label(panel))
-    axis.margins(y=0.09)
+    axis.margins(y=0.11)
+    # Pure W2 Blueprint frame: dark left/bottom axes + subtle #CBD5E1 top/right helper frame
+    axis.spines["top"].set_color("#CBD5E1")
+    axis.spines["right"].set_color("#CBD5E1")
+    axis.spines["top"].set_linewidth(0.75)
+    axis.spines["right"].set_linewidth(0.75)
+    axis.spines["left"].set_color("#1A1A1A")
+    axis.spines["bottom"].set_color("#1A1A1A")
+
     if "baseline" in panel or kind == "residual":
         color, linestyle, width = ROLE_STYLES["zero"]
         baseline = 0 if kind == "residual" else finite(panel["baseline"])
@@ -172,6 +183,10 @@ def draw_panel(axis, panel, channels, x, gaps, boundaries, scale, style_override
         color, linestyle, width = ROLE_STYLES["reference"]
         for boundary in boundaries:
             axis.axvline(boundary / scale, color=color, linestyle=linestyle, linewidth=width, zorder=2)
+        # Subtle frameless gap tint when real capture gaps exist (honest, zero clutter)
+        for gap_idx in gaps:
+            if 0 < gap_idx < len(x):
+                axis.axvspan(x[gap_idx - 1], x[gap_idx], facecolor="#FBF2F1", edgecolor="none", alpha=0.85, zorder=1)
 
     series_list = panel["series"]
     right_series = [series for series in series_list if series.get("axis") == "right"]
@@ -182,7 +197,7 @@ def draw_panel(axis, panel, channels, x, gaps, boundaries, scale, style_override
         right_axis = axis.twinx()
         right_axis.grid(False)
         right_axis.set_ylabel(quantity_label(panel["right_axis"]))
-        right_axis.margins(y=0.09)
+        right_axis.margins(y=0.11)
         for spine in right_axis.spines.values():
             spine.set_visible(False)
         axis.tick_params(axis="y", right=False)
@@ -223,16 +238,40 @@ def draw_panel(axis, panel, channels, x, gaps, boundaries, scale, style_override
             axis.set_yticks([0, 1])
         else:
             axis.yaxis.set_major_locator(MaxNLocator(nbins=3, integer=True))
+    elif kind not in {"wrapped", "trajectory"}:
+        axis.yaxis.set_major_locator(MaxNLocator(nbins=5))
     if "ylim" in panel and kind != "residual":
         axis.set_ylim(*window_bounds(panel["ylim"]))
 
-    if len(series_list) > 1 or series_list[0].get("label"):
-        handles, labels = axis.get_legend_handles_labels()
-        if right_axis is not None:
-            right_handles, right_labels = right_axis.get_legend_handles_labels()
-            right_axis.legend(handles + right_handles, labels + right_labels)
-        else:
-            axis.legend(handles, labels)
+    handles, labels = axis.get_legend_handles_labels()
+    if right_axis is not None:
+        right_handles, right_labels = right_axis.get_legend_handles_labels()
+        handles, labels = handles + right_handles, labels + right_labels
+
+    has_panel_legend = (not shared_legend) and bool(handles) and (len(series_list) > 1 or bool(series_list[0].get("label")))
+    if has_panel_legend:
+        axis.legend(
+            handles,
+            labels,
+            loc="lower left",
+            bbox_to_anchor=(-0.01, 1.005),
+            ncol=min(4, len(handles)),
+            frameon=False,
+            borderaxespad=0.0,
+            borderpad=0.1,
+        )
+
+    stat_text = panel.get("stats")
+    if stat_text is None and auto_stats and len(series_list) == 1 and kind not in {"state", "trajectory"}:
+        vals = [v for v in channels[series_list[0]["column"]] if math.isfinite(v)]
+        if vals:
+            mean_v = sum(vals) / len(vals)
+            pp_v = max(vals) - min(vals)
+            unit = panel.get("unit", "")
+            u_str = f" {unit}" if unit else ""
+            stat_text = f"mean {mean_v:.4g}{u_str} · pp {pp_v:.3g}"
+
+    return handles, labels, has_panel_legend, stat_text
 
 
 def save_bundle(figure, output, clock, times, channels, dpi, inputs):
@@ -354,13 +393,21 @@ def render(config, csv_path, output, window, font, capture=None, style_override=
     if dpi not in {240, 300}:
         raise ValueError("dpi must be 240 or 300")
     layout = config.get("layout", "2x2" if len(panels) == 4 else "stack")
+    shared_legend = bool(config.get("shared_legend", False))
+    auto_stats = bool(config.get("auto_stats", False))
+    fig_title = config.get("title")
+    fig_meta = config.get("meta")
+    has_header = bool(fig_title or fig_meta)
+
     if layout == "2x2" and len(panels) == 4:
         rows, cols = 2, 2
-        sizes = {"figsize": (11.4, 6.6)}
+        extra_h = (0.45 if has_header else 0.0) + (0.42 if shared_legend else 0.35)
+        sizes = {"figsize": (11.6, 6.6 + extra_h)}
     elif layout == "stack":
         rows, cols = len(panels), 1
         heights = [0.75 if panel.get("kind") == "state" else 1.4 for panel in panels]
-        sizes = {"figsize": (11.4, max(3.1, 2 * sum(heights) + 0.65)), "height_ratios": heights}
+        extra_h = (0.45 if has_header else 0.0) + (0.35 if shared_legend else 0.25 * len(panels))
+        sizes = {"figsize": (11.6, max(3.3, 2 * sum(heights) + 0.65 + extra_h)), "height_ratios": heights}
     else:
         raise ValueError("layout must be stack or 2x2 with exactly four panels")
 
@@ -373,13 +420,35 @@ def render(config, csv_path, output, window, font, capture=None, style_override=
         plt.rcParams.update(style)
         figure, axes = plt.subplots(rows, cols, dpi=dpi, squeeze=False, **sizes)
         try:
+            from matplotlib.lines import Line2D
+
             time_axis = None
+            shared_map = {}
+            any_panel_legend = False
             for index, (axis, panel) in enumerate(zip(axes.flat, panels)):
                 number = chr(ord("a") + index) if index < 26 else str(index + 1)
-                axis.set_title(f"({number}) {panel.get('title', panel['label'])}")
-                draw_panel(axis, panel, channels, x, gaps, boundaries, scale, style_override)
+                handles, labels, has_leg, stat_text = draw_panel(
+                    axis, panel, channels, x, gaps, boundaries, scale, style_override,
+                    shared_legend=shared_legend, auto_stats=auto_stats,
+                )
+                any_panel_legend = any_panel_legend or has_leg
+                for h, lab in zip(handles, labels):
+                    if lab and lab not in shared_map:
+                        shared_map[lab] = h
+                title_str = f"({number}) {panel.get('title', panel['label'])}"
+                if has_leg:
+                    axis.text(0.0, 1.135, title_str, transform=axis.transAxes, ha="left", va="bottom",
+                              fontsize=10.2, fontweight="bold", color="#1A1A1A")
+                    if stat_text:
+                        axis.text(1.0, 1.138, stat_text, transform=axis.transAxes, ha="right", va="bottom",
+                                  fontsize=8.0, family="DejaVu Sans Mono", color="#64748B")
+                else:
+                    axis.set_title(title_str, loc="left", fontsize=10.2, fontweight="bold", color="#1A1A1A", pad=7)
+                    if stat_text:
+                        axis.text(1.0, 1.032, stat_text, transform=axis.transAxes, ha="right", va="bottom",
+                                  fontsize=8.0, family="DejaVu Sans Mono", color="#64748B")
                 if panel.get("kind") != "trajectory":
-                    if frequency is not None and frequency.get('scale')=='log':
+                    if frequency is not None and frequency.get('scale') == 'log':
                         axis.set_xscale('log')
                     if time_axis is None:
                         time_axis = axis
@@ -387,7 +456,28 @@ def render(config, csv_path, output, window, font, capture=None, style_override=
                         axis.sharex(time_axis)
                     axis.set_xlim(lo / scale, hi / scale)
                     axis.set_xlabel(f"{clock.get('label', 'Time')} ({unit})")
-            figure.tight_layout()
+
+            top_margin = 0.96
+            if has_header:
+                if fig_title:
+                    figure.text(0.045, 0.965, str(fig_title), ha="left", va="center", fontsize=12.0, fontweight="bold", color="#1A1A1A")
+                if fig_meta:
+                    figure.text(0.965, 0.965, str(fig_meta), ha="right", va="center", fontsize=8.3, family="DejaVu Sans Mono", color="#64748B")
+                figure.add_artist(Line2D([0.045, 0.965], [0.940, 0.940], transform=figure.transFigure, color="#1A1A1A", linewidth=1.0))
+                top_margin = 0.915
+
+            if shared_legend and shared_map:
+                sh_labels = list(shared_map.keys())
+                sh_handles = [shared_map[k] for k in sh_labels]
+                ncol = min(3 if len(sh_labels) > 4 else len(sh_labels), 4)
+                leg_y = 0.925 if has_header else 0.985
+                figure.legend(sh_handles, sh_labels, loc="upper center", bbox_to_anchor=(0.5, leg_y),
+                              ncol=ncol, frameon=False, fontsize=9.0, handlelength=2.1, columnspacing=1.8)
+                legend_rows = math.ceil(len(sh_labels) / max(1, ncol))
+                top_margin -= 0.045 * legend_rows + 0.02
+
+            rect_top = top_margin - (0.03 if any_panel_legend and not has_header else 0.0)
+            figure.tight_layout(rect=[0.01, 0.01, 0.99, max(0.70, rect_top)], h_pad=2.1 if any_panel_legend else 1.4, w_pad=1.6)
             save_bundle(figure, output, clock, times, channels, dpi, (csv_path, *inputs))
         finally:
             plt.close(figure)
