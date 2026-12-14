@@ -28,7 +28,7 @@ def sram_window(bounds):
         "expected two SRAM address strings",
     )
     lo, hi = (int(x, 0) for x in bounds)
-    io.require(0x20000000 <= lo < hi <= 0x40000000, "expected Cortex-M SRAM window, end exclusive")
+    io.require(0x10000000 <= lo < hi <= 0x40000000, "expected Cortex-M SRAM window, end exclusive")
     return lo, hi
 
 

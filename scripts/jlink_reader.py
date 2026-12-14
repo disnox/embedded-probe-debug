@@ -85,7 +85,7 @@ def reader(plan, backend=None, *, dll=None, receipt=None):
         with hpm_sba.session(plan, watch.field_order(plan), backend, dll, receipt) as read:
             yield read
         return
-    require('driver' not in plan and plan.get('transport', 'J-Link SWD') == 'J-Link SWD' and dll is None,
+    require('driver' not in plan and plan.get('transport', 'J-Link SWD') == 'J-Link SWD',
             'invalid SWD transport or options')
     spans = blocks(plan)
     count = len(plan["fields"])
@@ -107,7 +107,10 @@ def reader(plan, backend=None, *, dll=None, receipt=None):
                 values[index] = value
         return values
 
-    link = backend.JLink()
+    if dll is not None:
+        link = backend.JLink(lib=backend.library.Library(dllpath=str(dll)))
+    else:
+        link = backend.JLink()
     try:
         link.open(serial_no=plan["probe_sn"])
         require(link.serial_number == plan["probe_sn"], "probe serial mismatch")

@@ -167,7 +167,7 @@ def build_parser():
             p.add_argument('elf',type=Path)
             p.add_argument('profile',type=Path)
         if cmd=='jlink':
-            p.add_argument('--dll',type=Path,help='absolute path to a trusted SEGGER DLL for HPM JTAG')
+            p.add_argument('--dll',type=Path,help='absolute path to a trusted SEGGER JLink_x64.dll (SWD or HPM JTAG)')
             p.add_argument('--plan',type=Path,required=True,help='reviewed plan from the same firmware')
             p.add_argument('--attach',action='store_true',required=True,help='connect the specified physical probe')
         if cmd in ('simulate','jlink'):

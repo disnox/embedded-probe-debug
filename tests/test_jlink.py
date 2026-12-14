@@ -107,3 +107,22 @@ class JLinkTests(unittest.TestCase):
         self.assertEqual(ls.io.load(self.root/'status.json')['state'],'interrupted')
         self.assertTrue((self.root/'samples.csv.part').exists())
         self.assertFalse((self.root/'samples.csv').exists())
+
+    def test_hc32_lower_sram_and_explicit_swd_dll(self):
+        loaded_dlls=[]
+        class LibStub:
+            def __init__(self,dllpath):
+                loaded_dlls.append(dllpath)
+        link=Fake()
+        link.contents={0x1fff8000:[0x3f800000]}
+        backend=SimpleNamespace(
+            JLink=lambda lib=None:link,
+            library=SimpleNamespace(Library=LibStub),
+            enums=SimpleNamespace(JLinkInterfaces=SimpleNamespace(SWD=1)),
+        )
+        plan={'target':'DM_HC32F448xC_256K','probe_sn':98765,'speed_khz':4000,'sram':['0x1FFF8000','0x20008000'],
+              'units':{'vbus':'V'},'fields':{'vbus':{'address':'0x1fff8000','kind':'f32'}}}
+        with driver.reader(plan,backend,dll=Path(r'C:\SEGGER\JLink_x64.dll')) as read:
+            self.assertEqual(read(0),[1.0])
+        self.assertEqual(loaded_dlls,[str(Path(r'C:\SEGGER\JLink_x64.dll'))])
+        self.assertEqual(link.reads,[(0x1fff8000,1)])
