@@ -133,9 +133,13 @@ def draw_series(axis, panel, series, x, values, gaps, appearance, period, style_
                       and (index == 0 or not valid[index - 1])
                       and (index == len(valid) - 1 or not valid[index + 1])]
     line_w = min(linewidth, 1.1) if style == "line_points" else linewidth
-    axis.plot(x_line, y_line, color=color, label=label, linewidth=line_w, linestyle=linestyle,
-              drawstyle="steps-post" if style == "step" else "default",
-              marker=".", markersize=3.5, markevery=marker_indices, zorder=3)
+    plot_kwargs = dict(
+        color=color, label=label, linewidth=line_w, linestyle=linestyle,
+        drawstyle="steps-post" if style == "step" else "default", zorder=3,
+    )
+    if marker_indices:
+        plot_kwargs.update(marker=".", markersize=3.5, markevery=marker_indices)
+    axis.plot(x_line, y_line, **plot_kwargs)
     if style == "line_points":
         axis.scatter(x, values, s=4.0, color=color, linewidths=0, alpha=0.9, zorder=4)
     if wraps:
